@@ -1061,7 +1061,9 @@
         id: id,
         name: initialData.name || "",
         metal: metal,
-        hsn: metal.includes('Silver') ? "7114" : "7113",
+        hsn: (initialData.hsn !== undefined && String(initialData.hsn).trim() !== "")
+          ? String(initialData.hsn).trim()
+          : (metal.includes('Silver') ? "7114" : "7113"),
         grossWt: initialData.grossWt !== undefined && initialData.grossWt !== "" ? parseFloat(initialData.grossWt) : 0,
         stoneWt: initialData.stoneWt !== undefined && initialData.stoneWt !== "" ? parseFloat(initialData.stoneWt) : 0,
         netWt: 0,
@@ -1100,7 +1102,7 @@
               <i class="fa-solid fa-trash-can"></i> Remove
             </button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
             <div class="col-span-2">
               <label class="block text-[10px] font-semibold text-slate-500">Item Description</label>
               <input type="text" value="${esc(item.name)}" placeholder="e.g. Ring, Chain, Bangle" oninput="updateItemField('${esc(item.id)}', 'name', this.value)" class="w-full border rounded px-2 py-1 bg-white">
@@ -1115,6 +1117,10 @@
               </select>
             </div>
             <div>
+              <label class="block text-[10px] font-semibold text-slate-500">HSN Code</label>
+              <input type="text" value="${esc(item.hsn || '')}" placeholder="7113" maxlength="8" oninput="updateItemField('${esc(item.id)}', 'hsn', this.value.trim())" class="w-full border rounded px-2 py-1 bg-white font-mono font-semibold uppercase">
+            </div>
+            <div class="col-span-2 sm:col-span-1">
               <label class="block text-[10px] font-semibold text-slate-500">Rate (₹/g)</label>
               <input type="number" value="${item.rate}" oninput="updateItemField('${esc(item.id)}', 'rate', parseFloat(this.value)||0)" class="w-full border rounded px-2 py-1 bg-white font-semibold">
             </div>
@@ -1239,48 +1245,42 @@
     // the PDF export and the native Android print job, so they always match.
     const INVOICE_CSS = `
       .asj-sheet, .asj-sheet * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .asj-sheet { width: 100%; min-height: 284mm; display: flex; flex-direction: column; background: #fff; color: #1f2937;
+      .asj-sheet { width: 100%; min-height: 284mm; display: flex; flex-direction: column; background: #fff; color: #111827;
         font-family: "Helvetica Neue", Helvetica, Arial, "Noto Sans", sans-serif; font-size: 11.5px; line-height: 1.45;
         padding: 8mm 9mm 7mm; position: relative;
-        box-shadow: inset 0 0 0 0.6mm #b8860b, inset 0 0 0 1.5mm #ffffff, inset 0 0 0 1.9mm #e2c26b; }
+        border: 0.55mm solid #9a7009; }
+      .asj-sheet::before { content: ""; position: absolute; inset: 1.2mm; border: 0.3mm solid #c9a236; pointer-events: none; }
       .asj-sheet p { margin: 0; }
       .asj-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
       .asj-brand { display: flex; align-items: center; gap: 4.5mm; }
       .asj-logo { width: 21mm; height: 21mm; flex: none; }
       .asj-logo svg { width: 100%; height: 100%; display: block; }
       .asj-name { font-family: Georgia, "Times New Roman", "Noto Serif", serif; font-size: 21px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; color: #141c33; text-transform: uppercase; line-height: 1.1; }
-      .asj-tag { color: #a16d0a; font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 1.2mm; }
-      .asj-contact { color: #4b5563; font-size: 10.5px; margin-top: 1.6mm; }
-      .asj-contact b { color: #1f2937; }
+      .asj-tag { color: #8a6508; font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 1.2mm; }
+      .asj-contact { color: #374151; font-size: 10.5px; margin-top: 1.6mm; }
+      .asj-contact b { color: #111827; }
       .asj-meta { text-align: right; flex: none; }
       .asj-badge { display: inline-block; background: #141c33; color: #f3dc9a; font-weight: 800; letter-spacing: 0.18em; font-size: 11px; padding: 1.6mm 4.5mm; border-radius: 1mm; }
       .asj-meta table { margin: 2.5mm 0 0 auto; border-collapse: collapse; }
       .asj-meta td { padding: 0.5mm 0 0.5mm 3mm; font-size: 10.5px; }
-      .asj-meta td.k { color: #6b7280; text-align: right; }
+      .asj-meta td.k { color: #4b5563; text-align: right; }
       .asj-meta td.v { color: #111827; font-weight: 700; text-align: right; font-family: "Courier New", monospace; }
-      .asj-rule { height: 0.9mm; margin: 4mm 0 4mm; background: linear-gradient(90deg, #b8860b, #e8cd77 50%, #b8860b); border-radius: 1mm; }
+      .asj-rule { height: 0.8mm; margin: 4mm 0 4mm; background: #b8860b; border-radius: 1mm; }
       .asj-parties { display: flex; gap: 5mm; }
-      .asj-box { flex: 1; background: #faf7ee; border: 0.2mm solid #eadfc1; border-left: 1mm solid #b8860b; border-radius: 1mm; padding: 2.6mm 3.6mm; }
-      .asj-lbl { font-size: 9.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8a6508; margin-bottom: 1.2mm; }
+      .asj-box { flex: 1; background: #faf7ee; border: 0.3mm solid #cbb98a; border-left: 1.1mm solid #8a6508; border-radius: 1mm; padding: 2.6mm 3.6mm; }
+      .asj-lbl { font-size: 9.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #7c5804; margin-bottom: 1.2mm; }
       .asj-cust-name { font-size: 14px; font-weight: 700; color: #111827; }
-      .asj-line { color: #374151; }
+      .asj-line { color: #1f2937; }
       .asj-row { display: flex; justify-content: space-between; gap: 4mm; }
-      .asj-row .k { color: #4b5563; }
+      .asj-row .k { color: #374151; }
       .asj-row .v { font-weight: 800; font-size: 13px; color: #111827; text-align: right; font-variant-numeric: tabular-nums; }
       .asj-num { font-weight: 800; font-size: 12.5px; color: #111827; font-variant-numeric: tabular-nums; }
-      .asj-sub { color: #6b7280; font-size: 9.5px; }
+      .asj-sub { color: #4b5563; font-size: 9.5px; }
       .asj-bad { color: #b91c1c; }
-      .asj-items { flex: 1; margin-top: 4.5mm; display: flex; flex-direction: column; border: 0.25mm solid #d9d4c3; border-radius: 1mm; overflow: hidden;
-        background-image:
-          linear-gradient(to right, transparent calc(6% - 0.5px), #ece7d6 calc(6% - 0.5px), #ece7d6 calc(6% + 0.5px), transparent calc(6% + 0.5px)),
-          linear-gradient(to right, transparent calc(38% - 0.5px), #ece7d6 calc(38% - 0.5px), #ece7d6 calc(38% + 0.5px), transparent calc(38% + 0.5px)),
-          linear-gradient(to right, transparent calc(49% - 0.5px), #ece7d6 calc(49% - 0.5px), #ece7d6 calc(49% + 0.5px), transparent calc(49% + 0.5px)),
-          linear-gradient(to right, transparent calc(60% - 0.5px), #ece7d6 calc(60% - 0.5px), #ece7d6 calc(60% + 0.5px), transparent calc(60% + 0.5px)),
-          linear-gradient(to right, transparent calc(72% - 0.5px), #ece7d6 calc(72% - 0.5px), #ece7d6 calc(72% + 0.5px), transparent calc(72% + 0.5px)),
-          linear-gradient(to right, transparent calc(84% - 0.5px), #ece7d6 calc(84% - 0.5px), #ece7d6 calc(84% + 0.5px), transparent calc(84% + 0.5px)); }
+      .asj-items { flex: 1; margin-top: 4.5mm; display: flex; flex-direction: column; border: 0.3mm solid #b8ad94; border-radius: 1mm; overflow: hidden; }
       .asj-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
       .asj-table th { white-space: nowrap; background: #141c33; color: #f3dc9a; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2.6mm 1.8mm; text-align: right; }
-      .asj-table td { padding: 2.4mm 1.4mm; font-size: 11.5px; text-align: right; vertical-align: top; border-bottom: 0.2mm solid #ece7d6; font-variant-numeric: tabular-nums; }
+      .asj-table td { padding: 2.4mm 1.4mm; font-size: 11.5px; text-align: right; vertical-align: top; border-bottom: 0.25mm solid #d6cfc0; font-variant-numeric: tabular-nums; }
       .asj-table th.l, .asj-table td.l { text-align: left; }
       .asj-table th.c, .asj-table td.c { text-align: center; font-weight: 800; font-size: 12.5px; color: #111827; }
       .asj-table td.num { font-weight: 800; font-size: 12.5px; color: #111827; }
@@ -1290,20 +1290,20 @@
       .asj-bottom > .left { flex: 1.1; display: flex; flex-direction: column; gap: 3mm; }
       .asj-bottom > .right { flex: 1; }
       .asj-words { font-weight: 700; color: #7c4a03; font-style: italic; font-size: 11px; }
-      .asj-totals { border: 0.25mm solid #d9d4c3; border-radius: 1mm; overflow: hidden; }
-      .asj-totals .r { display: flex; justify-content: space-between; align-items: center; padding: 1.9mm 3.4mm; border-bottom: 0.2mm solid #ece7d6; }
-      .asj-totals .r .k { color: #4b5563; }
+      .asj-totals { border: 0.3mm solid #b8ad94; border-radius: 1mm; overflow: hidden; }
+      .asj-totals .r { display: flex; justify-content: space-between; align-items: center; padding: 1.9mm 3.4mm; border-bottom: 0.25mm solid #d6cfc0; }
+      .asj-totals .r .k { color: #374151; }
       .asj-totals .r .v { font-weight: 800; font-size: 13px; font-family: inherit; font-variant-numeric: tabular-nums; color: #111827; }
       .asj-totals .r.disc .k, .asj-totals .r.disc .v { color: #047857; font-weight: 800; }
       .asj-totals .grand { display: flex; justify-content: space-between; align-items: center; padding: 3mm 3.4mm; background: #141c33; color: #f3dc9a; }
       .asj-totals .grand .k { font-weight: 800; letter-spacing: 0.1em; font-size: 12px; }
       .asj-totals .grand .v { font-weight: 800; font-size: 18.5px; font-family: inherit; font-variant-numeric: tabular-nums; }
       .asj-foot { margin-top: 5mm; display: flex; justify-content: space-between; align-items: flex-end; min-height: 26mm; }
-      .asj-sign { width: 62mm; text-align: center; font-size: 10.5px; color: #374151; }
-      .asj-sign .line { border-top: 0.3mm solid #6b7280; padding-top: 1.6mm; }
+      .asj-sign { width: 62mm; text-align: center; font-size: 10.5px; color: #1f2937; }
+      .asj-sign .line { border-top: 0.35mm solid #4b5563; padding-top: 1.6mm; }
       .asj-sign b { color: #111827; text-transform: uppercase; }
-      .asj-thanks { text-align: center; margin-top: 4mm; padding-top: 2.4mm; border-top: 0.2mm dashed #cbb98a; color: #6b7280; font-size: 10px; }
-      .asj-thanks b { color: #8a6508; }
+      .asj-thanks { text-align: center; margin-top: 4mm; padding-top: 2.4mm; border-top: 0.25mm dashed #9a8860; color: #374151; font-size: 10px; }
+      .asj-thanks b { color: #7c5804; }
     `;
 
     function a4InvoiceHtml() {
@@ -1319,7 +1319,7 @@
       const rows = inv.items.map((it, idx) => `
         <tr>
           <td class="c">${idx + 1}</td>
-          <td class="l desc"><b>${esc(it.name || 'Jewellery Item')}</b><div class="asj-sub">${esc(it.metal)} &nbsp;|&nbsp; HSN: ${esc(it.hsn)}</div></td>
+          <td class="l desc"><b>${esc(it.name || 'Jewellery Item')}</b><div class="asj-sub">${esc(it.metal)}${it.hsn ? ` &nbsp;|&nbsp; HSN: <b>${esc(it.hsn)}</b>` : ''}</div></td>
           <td class="num">${(it.grossWt || 0).toFixed(3)}</td>
           <td class="num">${(it.netWt || 0).toFixed(3)}</td>
           <td class="num">${inr(it.rate || 0, 2)}</td>
@@ -1470,7 +1470,7 @@
             <tbody>
               ${inv.items.map(it => `
                 <tr class="border-b border-dashed border-slate-200">
-                  <td class="py-1 text-left">${esc(it.name || 'Jewellery')}<br><span class="text-[8px]">${esc(it.metal)}</span></td>
+                  <td class="py-1 text-left">${esc(it.name || 'Jewellery')}<br><span class="text-[8px]">${esc(it.metal)}${it.hsn ? ' | HSN: ' + esc(it.hsn) : ''}</span></td>
                   <td class="py-1 text-right">${(it.netWt || 0).toFixed(3)}</td>
                   <td class="py-1 text-right">${it.makingPercent || 0}%</td>
                   <td class="py-1 text-right font-bold">₹${inr(it.total || 0)}</td>
@@ -1537,7 +1537,8 @@
           '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
           '<title>' + title + '</title><style>' +
           'html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-          '@page{size:A4 portrait;margin:0}' + INVOICE_CSS +
+          'body{width:200mm;max-width:100%;margin:0 auto}' +
+          '@page{size:A4 portrait;margin:5mm}' + INVOICE_CSS +
           '</style></head><body>' + a4InvoiceHtml() + '</body></html>';
       }
 
