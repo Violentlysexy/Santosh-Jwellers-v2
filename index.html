@@ -237,6 +237,8 @@
               <option value="Bank NEFT / RTGS">Bank NEFT / RTGS</option>
               <option value="Old Gold + Cash">Old Gold + Cash</option>
               <option value="UPI + Cash">UPI + Cash</option>
+              <option value="Old Gold + UPI">Old Gold + UPI</option>
+              <option value="Old Gold + Cash + UPI">Old Gold + Cash + UPI</option>
             </select>
           </div>
           <div>
@@ -253,9 +255,9 @@
           </div>
         </div>
 
-        <!-- Old Gold + Cash -->
+        <!-- Old Gold Split Modes (Old Gold + Cash / Old Gold + UPI / Old Gold + Cash + UPI) -->
         <div id="payFieldsOldGold" class="hidden space-y-3 bg-amber-50/60 p-3 rounded-lg border border-amber-200">
-          <div class="text-xs font-bold text-amber-900 flex items-center gap-1.5"><i class="fa-solid fa-recycle"></i> Old Gold + Cash received</div>
+          <div class="text-xs font-bold text-amber-900 flex items-center gap-1.5"><i class="fa-solid fa-recycle"></i> <span id="ogSectionTitle">Old Gold + Cash received</span></div>
           <div class="grid grid-cols-3 gap-2">
             <div>
               <label class="block text-[10px] font-semibold text-slate-600 mb-1">Old Gold Wt (g)</label>
@@ -270,17 +272,25 @@
               <input type="number" step="1" id="oldGoldRate" placeholder="₹/g (24K)" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white">
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div id="ogAmountsGrid" class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Old Gold Value (₹)</label>
               <input type="number" id="oldGoldValue" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-bold text-amber-900">
             </div>
-            <div>
+            <div id="ogCashWrap">
               <label class="block text-xs font-semibold text-slate-700 mb-1">Cash Received (₹)</label>
               <input type="number" id="ogCash" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-bold text-slate-900">
             </div>
+            <div id="ogUpiWrap" class="hidden">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">UPI Amount (₹)</label>
+              <input type="number" id="ogUpiAmt" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-bold text-sky-900">
+            </div>
           </div>
-          <p class="text-[10px] text-slate-500">Old gold value is calculated from weight × purity × rate, or type the value directly. Cash fills in automatically with the remaining amount.</p>
+          <div id="ogUpiRefWrap" class="hidden">
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">UPI Transaction Ref (optional)</label>
+            <input type="text" id="ogUpiRef" placeholder="e.g. UTR / transaction ID" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white">
+          </div>
+          <p id="ogHelperHint" class="text-[10px] text-slate-500">Old gold value is calculated from weight × purity × rate, or type the value directly. Cash fills in automatically with the remaining amount.</p>
         </div>
 
         <!-- UPI + Cash -->
@@ -589,7 +599,7 @@
         items: [],
         payment: { subtotal: 0, gst: 0, discount: 0, roundOff: 0, grandTotal: 0, legacyOldDeduction: 0 }
       },
-      cashTouched: { og: false, upi: false },
+      cashTouched: { og: false, upi: false, ogUpi: false },
       printTemplate: "a4",
       records: []
     };
@@ -652,8 +662,11 @@
 
       paymentMode: $('paymentMode'), amtDiscount: $('amtDiscount'),
       payFieldsSingle: $('payFieldsSingle'), amtPaid: $('amtPaid'),
-      payFieldsOldGold: $('payFieldsOldGold'), oldGoldWt: $('oldGoldWt'), oldGoldPurity: $('oldGoldPurity'),
-      oldGoldRate: $('oldGoldRate'), oldGoldValue: $('oldGoldValue'), ogCash: $('ogCash'),
+      payFieldsOldGold: $('payFieldsOldGold'), ogSectionTitle: $('ogSectionTitle'), ogAmountsGrid: $('ogAmountsGrid'),
+      oldGoldWt: $('oldGoldWt'), oldGoldPurity: $('oldGoldPurity'), oldGoldRate: $('oldGoldRate'),
+      oldGoldValue: $('oldGoldValue'), ogCashWrap: $('ogCashWrap'), ogCash: $('ogCash'),
+      ogUpiWrap: $('ogUpiWrap'), ogUpiAmt: $('ogUpiAmt'), ogUpiRefWrap: $('ogUpiRefWrap'), ogUpiRef: $('ogUpiRef'),
+      ogHelperHint: $('ogHelperHint'),
       payFieldsUpi: $('payFieldsUpi'), upiAmt: $('upiAmt'), upiCash: $('upiCash'), upiRef: $('upiRef'),
       payStatus: $('payStatus'),
 
@@ -743,6 +756,10 @@
     }
 
     // ---------- PAYMENT FORM <-> STATE ----------
+    function isOldGoldSplitMode(mode) {
+      return mode === 'Old Gold + Cash' || mode === 'Old Gold + UPI' || mode === 'Old Gold + Cash + UPI';
+    }
+
     function paymentForm() {
       return {
         mode: dom.paymentMode.value,
@@ -750,8 +767,13 @@
         amtPaid: dom.amtPaid.value,
         ogWt: dom.oldGoldWt.value, ogPurity: dom.oldGoldPurity.value, ogRate: dom.oldGoldRate.value,
         ogValue: dom.oldGoldValue.value, ogCash: dom.ogCash.value,
+        ogUpiAmt: dom.ogUpiAmt.value, ogUpiRef: dom.ogUpiRef.value,
         upiAmt: dom.upiAmt.value, upiCash: dom.upiCash.value, upiRef: dom.upiRef.value,
-        cashTouched: { og: AppState.cashTouched.og, upi: AppState.cashTouched.upi }
+        cashTouched: {
+          og: AppState.cashTouched.og,
+          upi: AppState.cashTouched.upi,
+          ogUpi: AppState.cashTouched.ogUpi
+        }
       };
     }
 
@@ -768,29 +790,57 @@
       dom.oldGoldRate.value = f.ogRate || '';
       dom.oldGoldValue.value = f.ogValue || '';
       dom.ogCash.value = f.ogCash || '';
+      dom.ogUpiAmt.value = f.ogUpiAmt || '';
+      dom.ogUpiRef.value = f.ogUpiRef || '';
       dom.upiAmt.value = f.upiAmt || '';
       dom.upiCash.value = f.upiCash || '';
       dom.upiRef.value = f.upiRef || '';
       AppState.cashTouched = {
         og: !!(f.cashTouched && f.cashTouched.og),
-        upi: !!(f.cashTouched && f.cashTouched.upi)
+        upi: !!(f.cashTouched && f.cashTouched.upi),
+        ogUpi: !!(f.cashTouched && f.cashTouched.ogUpi)
       };
       showPaymentFields();
     }
 
     function showPaymentFields() {
       const mode = dom.paymentMode.value;
-      dom.payFieldsSingle.classList.toggle('hidden', mode === 'Old Gold + Cash' || mode === 'UPI + Cash');
-      dom.payFieldsOldGold.classList.toggle('hidden', mode !== 'Old Gold + Cash');
+      const isOgSplit = isOldGoldSplitMode(mode);
+      dom.payFieldsSingle.classList.toggle('hidden', isOgSplit || mode === 'UPI + Cash');
+      dom.payFieldsOldGold.classList.toggle('hidden', !isOgSplit);
       dom.payFieldsUpi.classList.toggle('hidden', mode !== 'UPI + Cash');
+
+      if (isOgSplit) {
+        const hasCash = mode === 'Old Gold + Cash' || mode === 'Old Gold + Cash + UPI';
+        const hasUpi = mode === 'Old Gold + UPI' || mode === 'Old Gold + Cash + UPI';
+        dom.ogSectionTitle.textContent = mode + ' received';
+        dom.ogCashWrap.classList.toggle('hidden', !hasCash);
+        dom.ogUpiWrap.classList.toggle('hidden', !hasUpi);
+        dom.ogUpiRefWrap.classList.toggle('hidden', !hasUpi);
+        dom.ogAmountsGrid.className = (hasCash && hasUpi) ? 'grid grid-cols-1 sm:grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2';
+
+        if (mode === 'Old Gold + UPI') {
+          dom.ogHelperHint.textContent = 'Old gold value is calculated from weight × purity × rate, or type the value directly. UPI fills in automatically with the remaining amount.';
+        } else if (mode === 'Old Gold + Cash + UPI') {
+          dom.ogHelperHint.textContent = 'Enter Old Gold value and Cash received — UPI fills in automatically with the remaining balance.';
+        } else {
+          dom.ogHelperHint.textContent = 'Old gold value is calculated from weight × purity × rate, or type the value directly. Cash fills in automatically with the remaining amount.';
+        }
+      }
     }
 
-    // Cash fills in with whatever is left, until the user types their own cash figure
+    // Remaining balance fills in automatically until the user types their own figure
     function autoFillCash() {
       const total = AppState.currentInvoice.payment.grandTotal || 0;
       const mode = dom.paymentMode.value;
       if (mode === 'Old Gold + Cash' && !AppState.cashTouched.og) {
         dom.ogCash.value = String(Math.max(0, round2(total - num(dom.oldGoldValue))));
+      }
+      if (mode === 'Old Gold + UPI' && !AppState.cashTouched.ogUpi) {
+        dom.ogUpiAmt.value = String(Math.max(0, round2(total - num(dom.oldGoldValue))));
+      }
+      if (mode === 'Old Gold + Cash + UPI' && !AppState.cashTouched.ogUpi) {
+        dom.ogUpiAmt.value = String(Math.max(0, round2(total - num(dom.oldGoldValue) - num(dom.ogCash))));
       }
       if (mode === 'UPI + Cash' && !AppState.cashTouched.upi) {
         dom.upiCash.value = String(Math.max(0, round2(total - num(dom.upiAmt))));
@@ -804,6 +854,17 @@
       }
     }
 
+    function buildOldGoldDetail() {
+      const wt = num(dom.oldGoldWt), pur = num(dom.oldGoldPurity), rate = num(dom.oldGoldRate);
+      let detail = '';
+      if (wt > 0) {
+        detail = wt.toFixed(3) + ' g';
+        if (pur > 0) detail += ' @ ' + pur + '%';
+        if (rate > 0) detail += ' x ₹' + inr(rate) + '/g';
+      }
+      return detail;
+    }
+
     function getPaymentBreakdown() {
       const total = AppState.currentInvoice.payment.grandTotal || 0;
       const mode = dom.paymentMode.value;
@@ -814,16 +875,27 @@
       if (mode === 'Old Gold + Cash') {
         split = true;
         const gold = num(dom.oldGoldValue), cash = num(dom.ogCash);
-        const wt = num(dom.oldGoldWt), pur = num(dom.oldGoldPurity), rate = num(dom.oldGoldRate);
-        let detail = '';
-        if (wt > 0) {
-          detail = wt.toFixed(3) + ' g';
-          if (pur > 0) detail += ' @ ' + pur + '%';
-          if (rate > 0) detail += ' x ₹' + inr(rate) + '/g';
-        }
+        const detail = buildOldGoldDetail();
         if (gold > 0) parts.push({ label: 'Old Gold', detail: detail, amount: gold });
         if (cash > 0) parts.push({ label: 'Cash', detail: '', amount: cash });
         paid = gold + cash;
+      } else if (mode === 'Old Gold + UPI') {
+        split = true;
+        const gold = num(dom.oldGoldValue), upi = num(dom.ogUpiAmt);
+        const detail = buildOldGoldDetail();
+        const ref = dom.ogUpiRef.value.trim();
+        if (gold > 0) parts.push({ label: 'Old Gold', detail: detail, amount: gold });
+        if (upi > 0) parts.push({ label: 'UPI', detail: ref ? 'Ref: ' + ref : '', amount: upi });
+        paid = gold + upi;
+      } else if (mode === 'Old Gold + Cash + UPI') {
+        split = true;
+        const gold = num(dom.oldGoldValue), cash = num(dom.ogCash), upi = num(dom.ogUpiAmt);
+        const detail = buildOldGoldDetail();
+        const ref = dom.ogUpiRef.value.trim();
+        if (gold > 0) parts.push({ label: 'Old Gold', detail: detail, amount: gold });
+        if (cash > 0) parts.push({ label: 'Cash', detail: '', amount: cash });
+        if (upi > 0) parts.push({ label: 'UPI', detail: ref ? 'Ref: ' + ref : '', amount: upi });
+        paid = gold + cash + upi;
       } else if (mode === 'UPI + Cash') {
         split = true;
         const upi = num(dom.upiAmt), cash = num(dom.upiCash);
@@ -1826,7 +1898,7 @@ _${AppState.shopSettings.terms}_`;
 
       // payment mode & amounts
       dom.paymentMode.addEventListener('change', () => {
-        AppState.cashTouched = { og: false, upi: false };
+        AppState.cashTouched = { og: false, upi: false, ogUpi: false };
         showPaymentFields();
         recalculateAll();
         saveActiveDraft();
@@ -1842,6 +1914,11 @@ _${AppState.shopSettings.terms}_`;
         AppState.cashTouched.og = dom.ogCash.value.trim() !== '';
         recalculateAll(); saveActiveDraft();
       });
+      dom.ogUpiAmt.addEventListener('input', () => {
+        AppState.cashTouched.ogUpi = dom.ogUpiAmt.value.trim() !== '';
+        recalculateAll(); saveActiveDraft();
+      });
+      dom.ogUpiRef.addEventListener('input', saveActiveDraft);
       dom.upiAmt.addEventListener('input', () => { recalculateAll(); saveActiveDraft(); });
       dom.upiCash.addEventListener('input', () => {
         AppState.cashTouched.upi = dom.upiCash.value.trim() !== '';
