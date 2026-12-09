@@ -1,0 +1,155 @@
+name: Build Amit Santosh Jewelers APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup App Directory & Config
+        run: |
+          mkdir -p www
+          cp index.html manifest.json icon-192.png icon-512.png www/
+          [ -f sw.js ] && cp sw.js www/ || true
+
+          cat << 'EOF' > package.json
+          {
+            "name": "amit-santosh-jewelers-app",
+            "version": "1.0.0",
+            "dependencies": {
+              "@capacitor/core": "^6.0.0",
+              "@capacitor/cli": "^6.0.0",
+              "@capacitor/android": "^6.0.0"
+            }
+          }
+          EOF
+
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.swarnabill.pos",
+            "appName": "Amit Santosh Jewelers",
+            "webDir": "www",
+            "bundledWebRuntime": false
+          }
+          EOF
+
+      - name: Setup Capacitor Android
+        run: |
+          npm install
+          npx cap add android
+          npx cap copy android
+
+      - name: Apply ASJ launcher icon and version number
+        run: |
+          RES=android/app/src/main/res
+          unzip -o android-icons.zip -d "$RES"
+          rm -rf "$RES/mipmap-anydpi-v26"
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -n -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Use fixed signing key (so new versions install over the old one)
+        run: |
+          mkdir -p ~/.android
+          cp asj-debug.keystore ~/.android/debug.keystore
+
+      - name: Inject Native PrintManager Bridge
+        run: |
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          cat << 'EOF' > "$MAIN_ACT"
+          package com.swarnabill.pos;
+
+          import android.content.Context;
+          import android.os.Bundle;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              private WebView printWebView;
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      this.bridge.getWebView().addJavascriptInterface(new NativePrintBridge(), "AndroidPrint");
+                  }
+              }
+
+              public class NativePrintBridge {
+                  @JavascriptInterface
+                  public void printHtml(final String htmlContent, final String jobName) {
+                      runOnUiThread(() -> {
+                          printWebView = new WebView(MainActivity.this);
+                          printWebView.getSettings().setJavaScriptEnabled(false);
+                          printWebView.setWebViewClient(new WebViewClient() {
+                              @Override
+                              public void onPageFinished(WebView view, String url) {
+                                  PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                                  String docName = (jobName != null && !jobName.isEmpty()) ? jobName : "Amit_Santosh_Jewelers_Invoice";
+                                  PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(docName);
+                                  PrintAttributes.Builder builder = new PrintAttributes.Builder();
+                                  builder.setMediaSize(PrintAttributes.MediaSize.ISO_A4);
+                                  builder.setMinMargins(new PrintAttributes.Margins(197, 197, 197, 197));
+                                  builder.setColorMode(PrintAttributes.COLOR_MODE_COLOR);
+                                  if (printManager != null) {
+                                      printManager.print(docName, adapter, builder.build());
+                                  }
+                              }
+                          });
+                          printWebView.loadDataWithBaseURL("https://localhost/", htmlContent, "text/html", "UTF-8", null);
+                      });
+                  }
+              }
+          }
+          EOF
+
+      - name: Compile APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare APK File
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Amit-Santosh-Jewelers.apk
+
+      - name: Keep a copy as a workflow download
+        uses: actions/upload-artifact@v4
+        with:
+          name: Amit-Santosh-Jewelers-APK
+          path: Amit-Santosh-Jewelers.apk
+
+      - name: Upload to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: "Amit Santosh Jewelers v1.0.${{ github.run_number }}"
+          body: "Installable APK - Amit Santosh Jewelers billing app with A4 tax invoice, split payments and native Android printing."
+          files: Amit-Santosh-Jewelers.apk
