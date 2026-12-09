@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Amit Santosh Jewelers - Mobile Billing & Printing System</title>
+  <meta name="application-name" content="Amit Santosh Jewelers">
+  <meta name="apple-mobile-web-app-title" content="Amit Santosh Jewelers">
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #1e293b; }
+    .serif-brand { font-family: 'Cinzel', serif; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #printFit.a4 { box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18); background: #fff; }
+
+    @media print {
+      @page { margin: 5mm; }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        min-height: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      #appTopbar, #navTabs, #tabBilling, #tabRecords, #tabGuide, #printActionBar,
+      #whatsappModal, #rateModal, #settingsModal, #appToast, .no-print {
+        display: none !important;
+      }
+      main { max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; display: block !important; }
+      #tabPrint { display: block !important; margin: 0 !important; padding: 0 !important; }
+      #printWrapper { display: block !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; }
+      #printFit, #printScaler { width: auto !important; height: auto !important; transform: none !important; box-shadow: none !important; }
+      #printContainer {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+      }
+    }
+  </style>
+  <script>
+    // Android WebView exposes addJavascriptInterface objects on the next page load.
+    // If the native bridge was registered after the first page started, reload once.
+    (function () {
+      const isAndroidAppWebView =
+        window.location.hostname === 'localhost' ||
+        window.location.protocol === 'capacitor:' ||
+        /; wv\)/i.test(navigator.userAgent);
+
+      if (!isAndroidAppWebView) return;
+
+      const retryKey = 'asj_android_print_bridge_retry';
+      window.addEventListener('load', function () {
+        if (window.AndroidPrint && typeof window.AndroidPrint.printHtml === 'function') {
+          try { sessionStorage.removeItem(retryKey); } catch (e) {}
+          return;
+        }
+        try {
+          if (sessionStorage.getItem(retryKey) !== '1') {
+            sessionStorage.setItem(retryKey, '1');
+            window.setTimeout(function () { window.location.reload(); }, 300);
+          }
+        } catch (e) {
+          console.warn('Could not retry Android print bridge initialization:', e);
+        }
+      }, { once: true });
+    })();
+  </script>
+</head>
+<body class="min-h-screen flex flex-col pb-16">
+
+  <!-- TOP BRAND HEADER -->
+  <header id="appTopbar" class="bg-slate-900 text-amber-100 shadow-md sticky top-0 z-30 border-b border-amber-600/30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div id="topbarLogo" class="w-10 h-10 flex-shrink-0"></div>
+        <div>
+          <h1 id="topbarBrandName" class="serif-brand font-bold text-lg md:text-xl tracking-wider text-amber-200 uppercase leading-none">AMIT SANTOSH JWELLERS</h1>
+          <p id="topbarAddress" class="text-xs text-amber-400/80 font-medium tracking-wide">818, Sarafa Bazaar, Jabalpur (M.P.)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnSettings" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-medium border border-amber-500/30 flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-gear"></i>
+          <span class="hidden sm:inline">Settings</span>
+        </button>
+        <button id="btnNewBillTop" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-plus"></i>
+          <span>New Bill</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- LIVE GOLD RATE TICKER -->
+    <div class="bg-slate-950 text-xs py-1.5 px-4 border-t border-slate-800 text-slate-300 overflow-x-auto hide-scrollbar">
+      <div class="max-w-4xl mx-auto flex items-center justify-between gap-4 whitespace-nowrap">
+        <div class="flex items-center gap-3">
+          <span class="font-semibold text-amber-400 uppercase text-[10px] tracking-wider">Today's Rates (Per G):</span>
+          <span>Gold 24K: <strong id="rateGold24kText" class="text-amber-200">₹7,850</strong></span>
+          <span>Gold 22K (916): <strong id="rateGold22kText" class="text-amber-200">₹7,250</strong></span>
+          <span>Gold 18K: <strong id="rateGold18kText" class="text-amber-200">₹5,910</strong></span>
+          <span>Silver: <strong id="rateSilverText" class="text-slate-200">₹96.00</strong></span>
+        </div>
+        <button id="btnEditRates" class="text-[11px] text-amber-400 underline hover:text-amber-300 shrink-0 font-medium">Update Rates</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <nav id="navTabs" class="bg-white border-b border-slate-200 shadow-sm sticky top-[73px] z-20">
+    <div class="max-w-4xl mx-auto px-2 flex justify-around">
+      <button id="tabBtnBilling" class="py-3 px-3 text-xs md:text-sm font-semibold border-b-2 border-amber-600 text-amber-700 flex items-center gap-2">
+        <i class="fa-solid fa-file-invoice"></i> Billing Form
+      </button>
+      <button id="tabBtnPrint" class="py-3 px-3 text-xs md:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-print"></i> Invoice & Print
+      </button>
+      <button id="tabBtnRecords" class="py-3 px-3 text-xs md:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-clock-rotate-left"></i> Bill Records
+        <span id="badgeRecordCount" class="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+      </button>
+      <button id="tabBtnGuide" class="py-3 px-3 text-xs md:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2">
+        <i class="fa-solid fa-book-open"></i> Staff SOP
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN APP CONTAINER -->
+  <main class="max-w-4xl mx-auto w-full p-3 md:p-6 flex-1">
+
+    <!-- ================= TAB 1: BILLING FORM ================= -->
+    <section id="tabBilling" class="space-y-4">
+      <!-- CUSTOMER DETAILS CARD -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-2 text-sm font-bold tracking-wide">
+            <i class="fa-solid fa-user text-amber-400"></i> Customer & Invoice Details
+          </div>
+          <span id="displayInvNumber" class="text-xs bg-slate-800 text-amber-300 px-2 py-1 rounded font-mono font-bold">ASJ-00000000-001</span>
+        </div>
+        <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Customer Full Name <span class="text-red-500">*</span></label>
+            <input type="text" id="custName" value="" placeholder="Enter customer name" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mobile Number (10 digits)</label>
+            <input type="tel" id="custPhone" value="" placeholder="Enter 10-digit mobile" maxlength="10" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">City / Address</label>
+            <input type="text" id="custAddress" value="" placeholder="Enter city / address" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">PAN / Aadhaar (Mandatory > ₹2 Lakh)</label>
+            <input type="text" id="custPan" value="" placeholder="Enter PAN / Aadhaar" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none uppercase">
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Invoice Date & Time</label>
+            <input type="datetime-local" id="invDateTime" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          </div>
+        </div>
+      </div>
+
+      <!-- JEWELLERY ITEMS CARD -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-2 text-sm font-bold tracking-wide">
+            <i class="fa-solid fa-ring text-amber-400"></i> Jewellery Ornaments & Items
+          </div>
+          <button id="btnAddItem" class="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs px-2.5 py-1 rounded font-bold transition flex items-center gap-1">
+            <i class="fa-solid fa-plus"></i> Add Item
+          </button>
+        </div>
+        <div id="itemsContainer" class="p-3 space-y-3">
+          <!-- Dynamic Items Injected Here -->
+        </div>
+      </div>
+
+      <!-- BILL SUMMARY & PAYMENT -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <h3 class="text-sm font-bold text-slate-800 border-b border-slate-200 pb-2 flex items-center justify-between">
+          <span>Payment & Tax Summary</span>
+          <span class="text-xs font-semibold text-slate-500">All amounts in INR (₹)</span>
+        </h3>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+          <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+            <span class="text-slate-500 block text-[10px]">Total Net Wt:</span>
+            <span id="sumNetWeight" class="text-xs font-bold text-slate-800">0.000 g</span>
+          </div>
+          <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+            <span class="text-slate-500 block text-[10px]">Subtotal:</span>
+            <span id="sumSubtotal" class="text-xs font-bold text-slate-800">₹0</span>
+          </div>
+          <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+            <span class="text-slate-500 block text-[10px]">GST 3%:</span>
+            <span id="sumGst" class="text-xs font-bold text-slate-800">₹0</span>
+          </div>
+          <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+            <span class="text-slate-500 block text-[10px]">Discount (after tax):</span>
+            <span id="sumDiscount" class="text-xs font-bold text-emerald-600">- ₹0</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-amber-50 border border-amber-300 p-4 rounded-xl">
+          <div>
+            <span class="text-xs font-bold text-amber-900 uppercase tracking-wider block">Grand Total Due</span>
+            <span id="amountInWords" class="text-[11px] text-amber-800 italic">Rupees Zero Only</span>
+          </div>
+          <span id="sumGrandTotal" class="text-2xl md:text-3xl font-extrabold text-slate-900">₹0</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
+            <select id="paymentMode" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+              <option value="UPI / QR Code">UPI / QR Code</option>
+              <option value="Cash">Cash</option>
+              <option value="Credit / Debit Card">Credit / Debit Card</option>
+              <option value="Bank NEFT / RTGS">Bank NEFT / RTGS</option>
+              <option value="Old Gold + Cash">Old Gold + Cash</option>
+              <option value="UPI + Cash">UPI + Cash</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Discount (₹) - deducted after tax</label>
+            <input type="number" id="amtDiscount" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 text-emerald-700 font-semibold">
+          </div>
+        </div>
+
+        <!-- Single-mode payment -->
+        <div id="payFieldsSingle" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Amount Paid (₹) <span class="font-normal text-slate-400">- leave blank if paid in full</span></label>
+            <input type="number" id="amtPaid" placeholder="Full amount" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+          </div>
+        </div>
+
+        <!-- Old Gold + Cash -->
+        <div id="payFieldsOldGold" class="hidden space-y-3 bg-amber-50/60 p-3 rounded-lg border border-amber-200">
+          <div class="text-xs font-bold text-amber-900 flex items-center gap-1.5"><i class="fa-solid fa-recycle"></i> Old Gold + Cash received</div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">Old Gold Wt (g)</label>
+              <input type="number" step="0.001" id="oldGoldWt" placeholder="optional" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">Purity %</label>
+              <input type="number" step="0.1" id="oldGoldPurity" placeholder="e.g. 91.6" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-600 mb-1">Rate (₹/g)</label>
+              <input type="number" step="1" id="oldGoldRate" placeholder="₹/g (24K)" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Old Gold Value (₹)</label>
+              <input type="number" id="oldGoldValue" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-bold text-amber-900">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Cash Received (₹)</label>
+              <input type="number" id="ogCash" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-bold text-slate-900">
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-500">Old gold value is calculated from weight × purity × rate, or type the value directly. Cash fills in automatically with the remaining amount.</p>
+        </div>
+
+        <!-- UPI + Cash -->
+        <div id="payFieldsUpi" class="hidden space-y-3 bg-sky-50/60 p-3 rounded-lg border border-sky-200">
+          <div class="text-xs font-bold text-sky-900 flex items-center gap-1.5"><i class="fa-solid fa-mobile-screen"></i> UPI + Cash received</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">UPI Amount (₹)</label>
+              <input type="number" id="upiAmt" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-bold text-sky-900">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Cash Amount (₹)</label>
+              <input type="number" id="upiCash" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white font-bold text-slate-900">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">UPI Transaction Ref (optional)</label>
+            <input type="text" id="upiRef" placeholder="e.g. UTR / transaction ID" class="w-full text-xs border border-slate-300 rounded p-1.5 bg-white">
+          </div>
+        </div>
+
+        <div id="payStatus" class="text-xs font-semibold rounded-lg px-3 py-2 bg-slate-50 border border-slate-200 text-slate-600">Enter items to see the payment status.</div>
+      </div>
+
+      <!-- BOTTOM ACTIONS -->
+      <div class="flex items-center gap-3 pt-2">
+        <button id="btnSaveBill" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 px-4 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm">
+          <i class="fa-solid fa-floppy-disk text-amber-400"></i> Save Bill Record
+        </button>
+        <button id="btnGoPreview" class="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold py-3 px-4 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-sm">
+          <i class="fa-solid fa-eye"></i> Preview & Print Bill
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: INVOICE & PRINT ================= -->
+    <section id="tabPrint" class="hidden space-y-4">
+      <!-- TEMPLATE & ACTION BAR -->
+      <div id="printActionBar" class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-600">Template:</span>
+          <div class="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-100">
+            <button id="btnTemplateA4" class="px-3 py-1 text-xs font-bold rounded-md bg-white text-slate-900 shadow-sm">A4 Tax Invoice</button>
+            <button id="btnTemplateThermal" class="px-3 py-1 text-xs font-semibold text-slate-600 rounded-md">3" (80mm) Thermal</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnOpenWhatsappModal" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow flex items-center justify-center gap-1.5 transition">
+            <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp Bill
+          </button>
+          <button id="btnDownloadPdf" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-file-pdf"></i> Download PDF
+          </button>
+          <button id="btnPrintInvoice" class="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs shadow flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-print"></i> Print Directly
+          </button>
+        </div>
+      </div>
+
+      <!-- INVOICE RENDER CONTAINER -->
+      <div id="printWrapper" class="flex justify-center overflow-x-auto pb-6">
+        <div id="printFit" class="a4" style="position:relative;">
+          <div id="printScaler" style="transform-origin: top left;">
+            <div id="printContainer"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: BILL RECORDS ================= -->
+    <section id="tabRecords" class="hidden space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Saved Bill History</h2>
+            <p class="text-xs text-slate-500">All customer invoices stored securely on this phone</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="recordSearch" placeholder="Search customer or bill..." class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 w-44">
+            <button id="btnExportCsv" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 flex items-center gap-1">
+              <i class="fa-solid fa-download"></i> CSV
+            </button>
+          </div>
+        </div>
+        <div id="recordsTableContainer" class="mt-3 overflow-x-auto">
+          <!-- Records Table Injected Here -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: STAFF SOP GUIDE ================= -->
+    <section id="tabGuide" class="hidden space-y-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4 text-xs leading-relaxed text-slate-700">
+        <h2 class="text-base font-bold text-slate-900 serif-brand border-b pb-2 text-amber-800">Amit Santosh Jewellers - Staff SOP & Compliance</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-amber-50/70 p-3.5 rounded-lg border border-amber-200">
+            <h3 class="font-bold text-amber-900 mb-1 text-sm"><i class="fa-solid fa-certificate"></i> BIS Hallmarking & HUID</h3>
+            <p>Every piece of gold jewellery must show the BIS hallmark triangle, purity grade (e.g. 22K916), and 6-digit alphanumeric HUID stamp. Never bill hallmarked jewellery without recording HUID on customer request.</p>
+          </div>
+          <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+            <h3 class="font-bold text-slate-900 mb-1 text-sm"><i class="fa-solid fa-id-card"></i> Section 139A IT Rules</h3>
+            <p>Mandatory PAN / Aadhaar collection applies on any jewellery purchase exceeding <strong>₹2,00,000</strong> in cash or combined mode. Staff must enter valid PAN before final print.</p>
+          </div>
+          <div class="bg-emerald-50/70 p-3.5 rounded-lg border border-emerald-200">
+            <h3 class="font-bold text-emerald-900 mb-1 text-sm"><i class="fa-brands fa-whatsapp"></i> Sending PDF via WhatsApp</h3>
+            <p>Tap <strong>WhatsApp Bill</strong>, then select <strong>Send Bill PDF via WhatsApp</strong>. The system generates the official PDF invoice and attaches it directly into your WhatsApp chat with the customer!</p>
+          </div>
+          <div class="bg-blue-50/70 p-3.5 rounded-lg border border-blue-200">
+            <h3 class="font-bold text-blue-900 mb-1 text-sm"><i class="fa-solid fa-print"></i> Making Charges as Percentage</h3>
+            <p>Making charges are strictly calculated as a percentage (%) of the metal value: <strong>Metal Value × (Making % / 100)</strong>. GST is on the subtotal; any discount is deducted from the total after tax.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= WHATSAPP SHARE MODAL ================= -->
+  <div id="whatsappModal" class="fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-lg">
+            <i class="fa-brands fa-whatsapp"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm tracking-wide">Share Bill via WhatsApp</h3>
+            <p class="text-[11px] text-emerald-100">Amit Santosh Jewelers, Jabalpur</p>
+          </div>
+        </div>
+        <button id="btnCloseWhatsappModal" class="text-white/80 hover:text-white text-lg p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Customer Mobile Number</label>
+          <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500">
+            <span class="bg-slate-100 text-slate-500 text-xs px-3 py-2 font-mono font-semibold border-r">+91</span>
+            <input type="tel" id="whatsappRecipientPhone" placeholder="Enter 10 digit number" maxlength="10" class="w-full text-sm px-3 py-2 focus:outline-none font-medium">
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1">Auto-filled from billing form. You can modify if sending to another number.</p>
+        </div>
+
+        <div class="space-y-2.5 pt-1">
+          <button id="btnSendWhatsappPdf" class="w-full p-3.5 bg-emerald-50 hover:bg-emerald-100/80 border-2 border-emerald-500 rounded-xl text-left flex items-start gap-3 transition group">
+            <div class="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">
+              <i class="fa-solid fa-file-pdf"></i>
+            </div>
+            <div>
+              <div class="text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
+                <span>Send Bill PDF via WhatsApp</span>
+                <span class="bg-emerald-600 text-white text-[9px] px-1.5 py-0.2 rounded font-bold uppercase">PDF</span>
+              </div>
+              <p class="text-[11px] text-emerald-700 mt-0.5">Generates official PDF bill and attaches it directly to the WhatsApp chat with customer.</p>
+            </div>
+          </button>
+
+          <button id="btnSendWhatsappText" class="w-full p-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-left flex items-start gap-3 transition">
+            <div class="w-9 h-9 rounded-lg bg-slate-700 text-white flex items-center justify-center text-sm shrink-0">
+              <i class="fa-solid fa-comment-dots"></i>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-slate-800">Send WhatsApp Text Receipt</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">Opens WhatsApp with clean itemized bill text & amounts pre-filled.</p>
+            </div>
+          </button>
+        </div>
+
+        <div id="whatsappStatusMsg" class="hidden text-xs text-center p-2 rounded bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+          <i class="fa-solid fa-spinner fa-spin mr-1"></i> Generating PDF bill...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= EDIT RATES MODAL ================= -->
+  <div id="rateModal" class="fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-4 space-y-3">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-bold text-sm text-slate-800">Update Today's Market Rates</h3>
+        <button id="btnCloseRateModal" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Gold 24K (₹/g)</label>
+          <input type="number" id="inputRate24k" class="w-full border rounded p-2 text-sm font-semibold">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Gold 22K 916 (₹/g)</label>
+          <input type="number" id="inputRate22k" class="w-full border rounded p-2 text-sm font-semibold">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Gold 18K (₹/g)</label>
+          <input type="number" id="inputRate18k" class="w-full border rounded p-2 text-sm font-semibold">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Silver (₹/g)</label>
+          <input type="number" id="inputRateSilver" step="0.1" class="w-full border rounded p-2 text-sm font-semibold">
+        </div>
+      </div>
+      <div class="pt-2 flex justify-end gap-2">
+        <button id="btnSaveRates" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs">Save Rates</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SHOP SETTINGS MODAL ================= -->
+  <div id="settingsModal" class="fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-4 space-y-3 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-bold text-sm text-slate-800">Shop Profile & Printing Details</h3>
+        <button id="btnCloseSettingsModal" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Shop Name</label>
+          <input type="text" id="settingShopName" class="w-full border rounded p-2 text-sm font-semibold">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Address</label>
+          <input type="text" id="settingShopAddress" class="w-full border rounded p-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Default City for Customer Bills (Leave blank for clean new bills)</label>
+          <input type="text" id="settingDefaultCity" value="" placeholder="Leave blank or enter city" class="w-full border rounded p-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Phone Number(s)</label>
+          <input type="text" id="settingShopPhone" placeholder="e.g. 0761-XXXXXXX" class="w-full border rounded p-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">GSTIN</label>
+          <input type="text" id="settingShopGstin" placeholder="15-character GSTIN" class="w-full border rounded p-2 text-sm uppercase">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">UPI ID</label>
+          <input type="text" id="settingShopUpi" placeholder="name@bank" class="w-full border rounded p-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Bank Details (Bank, A/C No., IFSC, Branch)</label>
+          <input type="text" id="settingShopBank" placeholder="Bank name, A/C: ..., IFSC: ..., Branch" class="w-full border rounded p-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1 font-semibold">Jurisdiction / Terms</label>
+          <input type="text" id="settingShopTerms" class="w-full border rounded p-2 text-sm">
+        </div>
+        <p class="text-[10px] text-slate-500">Phone, GSTIN, UPI and Bank details are printed on the bill only when filled in. Leave a field blank to hide it.</p>
+      </div>
+      <div class="pt-2 flex justify-end gap-2">
+        <button id="btnSaveSettings" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold rounded-lg text-xs">Save Shop Details</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="appToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-amber-200 px-4 py-2.5 rounded-full shadow-2xl text-xs font-semibold z-50 hidden flex items-center gap-2 border border-amber-500/30">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMsg">Action completed successfully</span>
+  </div>
+
+  <!-- JAVASCRIPT APPLICATION CODE -->
+  <script>
+    // ===================================================================
+    // AMIT SANTOSH JEWELERS, JABALPUR - BILLING ENGINE
+    // Order of operations (do not change):
+    //   Metal Value = Net Wt x Rate
+    //   Making      = Metal Value x Making% / 100
+    //   Subtotal    = sum(Metal + Making + Stone)
+    //   GST 3%      = Subtotal x 3%        (CGST 1.5% + SGST 1.5%)
+    //   Grand Total = Subtotal + GST - Discount   (discount is POST-TAX)
+    // ===================================================================
+
+    const GST_RATE = 3;
+
+    // Values that older builds printed as placeholders. They are cleared
+    // automatically so they never appear on a bill again.
+    const OLD_PLACEHOLDERS = {
+      phone: "+91 94251 54321 / 0761-2401234",
+      gstin: "23AABCA1234F1Z8",
+      upi: "amitsantoshjewellers@okaxis",
+      bank: "State Bank of India, A/C: 30987654321, IFSC: SBIN0000394, Sarafa Branch, Jabalpur"
+    };
+
+    const DEFAULT_SHOP = {
+      name: "AMIT SANTOSH JWELLERS",
+      address: "818, Sarafa Bazaar, Jabalpur (M.P.) - 482002",
+      defaultCity: "",
+      phone: "",
+      gstin: "",
+      upi: "",
+      bank: "",
+      terms: "Subject to Jabalpur jurisdiction only."
+    };
+
+    const AppState = {
+      rates: { gold24k: 7850, gold22k: 7250, gold18k: 5910, silver: 96.0 },
+      shopSettings: Object.assign({}, DEFAULT_SHOP),
+      currentInvoice: {
+        number: "",
+        dateTime: "",
+        customer: { name: "", phone: "", address: "", pan: "" },
+        items: [],
+        payment: { subtotal: 0, gst: 0, discount: 0, roundOff: 0, grandTotal: 0, legacyOldDeduction: 0 }
+      },
+      cashTouched: { og: false, upi: false },
+      printTemplate: "a4",
+      records: []
+    };
+
+    // ---------- small helpers ----------
+    function esc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function inr(n, d) {
+      d = d || 0;
+      return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+    }
+    function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+    function num(el) { return parseFloat(el.value) || 0; }
+    function fmtDateTime(v) {
+      if (!v) return '';
+      const d = new Date(v);
+      if (isNaN(d.getTime())) return String(v).replace('T', ' ');
+      const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+      let h = d.getHours();
+      const ap = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return String(d.getDate()).padStart(2, '0') + ' ' + mon + ' ' + d.getFullYear() + ', ' +
+        String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap;
+    }
+
+    // ---------- ASJ logo (inline SVG so it prints reliably) ----------
+    function asjLogoSvg(px, uid) {
+      const g = 'asjG' + (uid || '');
+      return '<svg xmlns="http://www.w3.org/2000/svg" width="' + px + '" height="' + px + '" viewBox="0 0 120 120">' +
+        '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0" stop-color="#f6e3a1"/><stop offset=".5" stop-color="#cc9a1e"/><stop offset="1" stop-color="#8a6508"/>' +
+        '</linearGradient></defs>' +
+        '<circle cx="60" cy="60" r="58" fill="#141c33"/>' +
+        '<circle cx="60" cy="60" r="55" fill="none" stroke="url(#' + g + ')" stroke-width="2.6"/>' +
+        '<circle cx="60" cy="60" r="49.5" fill="none" stroke="url(#' + g + ')" stroke-width=".9"/>' +
+        '<path d="M60 17.5 L68.5 26 L60 37 L51.5 26 Z" fill="url(#' + g + ')"/>' +
+        '<path d="M51.5 26 H68.5" stroke="#141c33" stroke-width="1"/>' +
+        '<text x="60" y="74" text-anchor="middle" font-family="Georgia,\'Times New Roman\',\'Noto Serif\',serif" font-weight="700" font-size="35" letter-spacing="1.5" fill="url(#' + g + ')">ASJ</text>' +
+        '<path d="M36 88 H84" stroke="url(#' + g + ')" stroke-width="1.6"/>' +
+        '<circle cx="60" cy="88" r="2.2" fill="url(#' + g + ')"/>' +
+        '</svg>';
+    }
+
+    // ---------- DOM ELEMENTS ----------
+    const $ = (id) => document.getElementById(id);
+    const dom = {
+      tabBilling: $('tabBilling'), tabPrint: $('tabPrint'), tabRecords: $('tabRecords'), tabGuide: $('tabGuide'),
+      tabBtnBilling: $('tabBtnBilling'), tabBtnPrint: $('tabBtnPrint'), tabBtnRecords: $('tabBtnRecords'), tabBtnGuide: $('tabBtnGuide'),
+
+      custName: $('custName'), custPhone: $('custPhone'), custAddress: $('custAddress'), custPan: $('custPan'),
+      invDateTime: $('invDateTime'), displayInvNumber: $('displayInvNumber'),
+
+      itemsContainer: $('itemsContainer'), btnAddItem: $('btnAddItem'),
+
+      sumNetWeight: $('sumNetWeight'), sumSubtotal: $('sumSubtotal'), sumDiscount: $('sumDiscount'),
+      sumGst: $('sumGst'), sumGrandTotal: $('sumGrandTotal'), amountInWords: $('amountInWords'),
+
+      paymentMode: $('paymentMode'), amtDiscount: $('amtDiscount'),
+      payFieldsSingle: $('payFieldsSingle'), amtPaid: $('amtPaid'),
+      payFieldsOldGold: $('payFieldsOldGold'), oldGoldWt: $('oldGoldWt'), oldGoldPurity: $('oldGoldPurity'),
+      oldGoldRate: $('oldGoldRate'), oldGoldValue: $('oldGoldValue'), ogCash: $('ogCash'),
+      payFieldsUpi: $('payFieldsUpi'), upiAmt: $('upiAmt'), upiCash: $('upiCash'), upiRef: $('upiRef'),
+      payStatus: $('payStatus'),
+
+      btnSaveBill: $('btnSaveBill'), btnGoPreview: $('btnGoPreview'), btnNewBillTop: $('btnNewBillTop'),
+
+      printWrapper: $('printWrapper'), printFit: $('printFit'), printScaler: $('printScaler'), printContainer: $('printContainer'),
+      btnTemplateThermal: $('btnTemplateThermal'), btnTemplateA4: $('btnTemplateA4'),
+      btnPrintInvoice: $('btnPrintInvoice'), btnDownloadPdf: $('btnDownloadPdf'), btnOpenWhatsappModal: $('btnOpenWhatsappModal'),
+
+      whatsappModal: $('whatsappModal'), btnCloseWhatsappModal: $('btnCloseWhatsappModal'),
+      whatsappRecipientPhone: $('whatsappRecipientPhone'), btnSendWhatsappPdf: $('btnSendWhatsappPdf'),
+      btnSendWhatsappText: $('btnSendWhatsappText'), whatsappStatusMsg: $('whatsappStatusMsg'),
+
+      rateModal: $('rateModal'), btnEditRates: $('btnEditRates'), btnCloseRateModal: $('btnCloseRateModal'), btnSaveRates: $('btnSaveRates'),
+      inputRate24k: $('inputRate24k'), inputRate22k: $('inputRate22k'), inputRate18k: $('inputRate18k'), inputRateSilver: $('inputRateSilver'),
+
+      settingsModal: $('settingsModal'), btnSettings: $('btnSettings'), btnCloseSettingsModal: $('btnCloseSettingsModal'),
+      btnSaveSettings: $('btnSaveSettings'),
+      settingShopName: $('settingShopName'), settingShopAddress: $('settingShopAddress'), settingDefaultCity: $('settingDefaultCity'),
+      settingShopPhone: $('settingShopPhone'), settingShopGstin: $('settingShopGstin'), settingShopUpi: $('settingShopUpi'),
+      settingShopBank: $('settingShopBank'), settingShopTerms: $('settingShopTerms'),
+      topbarBrandName: $('topbarBrandName'), topbarAddress: $('topbarAddress'), topbarLogo: $('topbarLogo'),
+
+      recordsTableContainer: $('recordsTableContainer'), recordSearch: $('recordSearch'),
+      btnExportCsv: $('btnExportCsv'), badgeRecordCount: $('badgeRecordCount'),
+
+      appToast: $('appToast'), toastMsg: $('toastMsg')
+    };
+
+    // ---------- INITIALIZATION ----------
+    function initApp() {
+      dom.topbarLogo.innerHTML = asjLogoSvg(40, 'Top');
+      loadSavedData();
+      restoreDraftOrNew();
+      recalculateAll();
+      setupEventListeners();
+      setTemplateButtons();
+    }
+
+    function loadSavedData() {
+      try {
+        const savedRates = localStorage.getItem('asj_rates');
+        if (savedRates) AppState.rates = Object.assign(AppState.rates, JSON.parse(savedRates));
+      } catch (err) { console.warn('Rates load error:', err); }
+      updateRateDisplay();
+
+      try {
+        const savedSettings = localStorage.getItem('asj_shop_settings');
+        if (savedSettings) {
+          const parsed = JSON.parse(savedSettings);
+          // Wipe placeholder values older builds stored, so they never print again
+          Object.keys(OLD_PLACEHOLDERS).forEach(k => { if (parsed[k] === OLD_PLACEHOLDERS[k]) parsed[k] = ''; });
+          AppState.shopSettings = Object.assign({}, DEFAULT_SHOP, parsed);
+          localStorage.setItem('asj_shop_settings', JSON.stringify(AppState.shopSettings));
+        }
+      } catch (err) { console.warn('Settings load error:', err); }
+      if (!AppState.shopSettings.name) AppState.shopSettings.name = DEFAULT_SHOP.name;
+      if (!AppState.shopSettings.address) AppState.shopSettings.address = DEFAULT_SHOP.address;
+      syncSettingsInputs();
+
+      try {
+        const savedRec = localStorage.getItem('asj_records');
+        if (savedRec) AppState.records = JSON.parse(savedRec);
+      } catch (err) { console.warn('Records load error:', err); }
+      updateRecordCountBadge();
+    }
+
+    function syncSettingsInputs() {
+      const s = AppState.shopSettings;
+      dom.settingShopName.value = s.name;
+      dom.settingShopAddress.value = s.address;
+      dom.settingDefaultCity.value = s.defaultCity || '';
+      dom.settingShopPhone.value = s.phone || '';
+      dom.settingShopGstin.value = s.gstin || '';
+      dom.settingShopUpi.value = s.upi || '';
+      dom.settingShopBank.value = s.bank || '';
+      dom.settingShopTerms.value = s.terms || '';
+      dom.topbarBrandName.textContent = s.name;
+      dom.topbarAddress.textContent = s.address;
+    }
+
+    function updateRateDisplay() {
+      $('rateGold24kText').textContent = '₹' + AppState.rates.gold24k.toLocaleString('en-IN');
+      $('rateGold22kText').textContent = '₹' + AppState.rates.gold22k.toLocaleString('en-IN');
+      $('rateGold18kText').textContent = '₹' + AppState.rates.gold18k.toLocaleString('en-IN');
+      $('rateSilverText').textContent = '₹' + AppState.rates.silver.toFixed(2);
+    }
+
+    // ---------- PAYMENT FORM <-> STATE ----------
+    function paymentForm() {
+      return {
+        mode: dom.paymentMode.value,
+        discount: dom.amtDiscount.value,
+        amtPaid: dom.amtPaid.value,
+        ogWt: dom.oldGoldWt.value, ogPurity: dom.oldGoldPurity.value, ogRate: dom.oldGoldRate.value,
+        ogValue: dom.oldGoldValue.value, ogCash: dom.ogCash.value,
+        upiAmt: dom.upiAmt.value, upiCash: dom.upiCash.value, upiRef: dom.upiRef.value,
+        cashTouched: { og: AppState.cashTouched.og, upi: AppState.cashTouched.upi }
+      };
+    }
+
+    function applyPaymentForm(f) {
+      f = f || {};
+      let mode = f.mode || 'UPI / QR Code';
+      if (mode === 'Old Gold Exchange + Cash') mode = 'Old Gold + Cash'; // legacy value
+      dom.paymentMode.value = mode;
+      if (dom.paymentMode.value !== mode) dom.paymentMode.value = 'UPI / QR Code';
+      dom.amtDiscount.value = f.discount || '';
+      dom.amtPaid.value = f.amtPaid || '';
+      dom.oldGoldWt.value = f.ogWt || '';
+      dom.oldGoldPurity.value = f.ogPurity || '';
+      dom.oldGoldRate.value = f.ogRate || '';
+      dom.oldGoldValue.value = f.ogValue || '';
+      dom.ogCash.value = f.ogCash || '';
+      dom.upiAmt.value = f.upiAmt || '';
+      dom.upiCash.value = f.upiCash || '';
+      dom.upiRef.value = f.upiRef || '';
+      AppState.cashTouched = {
+        og: !!(f.cashTouched && f.cashTouched.og),
+        upi: !!(f.cashTouched && f.cashTouched.upi)
+      };
+      showPaymentFields();
+    }
+
+    function showPaymentFields() {
+      const mode = dom.paymentMode.value;
+      dom.payFieldsSingle.classList.toggle('hidden', mode === 'Old Gold + Cash' || mode === 'UPI + Cash');
+      dom.payFieldsOldGold.classList.toggle('hidden', mode !== 'Old Gold + Cash');
+      dom.payFieldsUpi.classList.toggle('hidden', mode !== 'UPI + Cash');
+    }
+
+    // Cash fills in with whatever is left, until the user types their own cash figure
+    function autoFillCash() {
+      const total = AppState.currentInvoice.payment.grandTotal || 0;
+      const mode = dom.paymentMode.value;
+      if (mode === 'Old Gold + Cash' && !AppState.cashTouched.og) {
+        dom.ogCash.value = String(Math.max(0, round2(total - num(dom.oldGoldValue))));
+      }
+      if (mode === 'UPI + Cash' && !AppState.cashTouched.upi) {
+        dom.upiCash.value = String(Math.max(0, round2(total - num(dom.upiAmt))));
+      }
+    }
+
+    function calcOldGoldFromHelper() {
+      const wt = num(dom.oldGoldWt), pur = num(dom.oldGoldPurity), rate = num(dom.oldGoldRate);
+      if (wt > 0 && pur > 0 && rate > 0) {
+        dom.oldGoldValue.value = String(Math.round(wt * (pur / 100) * rate));
+      }
+    }
+
+    function getPaymentBreakdown() {
+      const total = AppState.currentInvoice.payment.grandTotal || 0;
+      const mode = dom.paymentMode.value;
+      const parts = [];
+      let paid = 0;
+      let split = false;
+
+      if (mode === 'Old Gold + Cash') {
+        split = true;
+        const gold = num(dom.oldGoldValue), cash = num(dom.ogCash);
+        const wt = num(dom.oldGoldWt), pur = num(dom.oldGoldPurity), rate = num(dom.oldGoldRate);
+        let detail = '';
+        if (wt > 0) {
+          detail = wt.toFixed(3) + ' g';
+          if (pur > 0) detail += ' @ ' + pur + '%';
+          if (rate > 0) detail += ' x ₹' + inr(rate) + '/g';
+        }
+        if (gold > 0) parts.push({ label: 'Old Gold', detail: detail, amount: gold });
+        if (cash > 0) parts.push({ label: 'Cash', detail: '', amount: cash });
+        paid = gold + cash;
+      } else if (mode === 'UPI + Cash') {
+        split = true;
+        const upi = num(dom.upiAmt), cash = num(dom.upiCash);
+        const ref = dom.upiRef.value.trim();
+        if (upi > 0) parts.push({ label: 'UPI', detail: ref ? 'Ref: ' + ref : '', amount: upi });
+        if (cash > 0) parts.push({ label: 'Cash', detail: '', amount: cash });
+        paid = upi + cash;
+      } else {
+        const raw = dom.amtPaid.value.trim();
+        paid = raw === '' ? total : (parseFloat(raw) || 0);
+      }
+      paid = round2(paid);
+      return {
+        mode: mode, split: split, parts: parts, paid: paid, total: total,
+        balance: Math.max(0, round2(total - paid)),
+        excess: Math.max(0, round2(paid - total))
+      };
+    }
+
+    function updatePayStatus() {
+      const b = getPaymentBreakdown();
+      const el = dom.payStatus;
+      let cls = 'bg-slate-50 border-slate-200 text-slate-600';
+      let html;
+      if (b.total <= 0) {
+        html = 'Enter items to see the payment status.';
+      } else if (b.split && b.paid === 0) {
+        html = 'Enter the amounts received.';
+      } else if (b.excess > 0) {
+        cls = 'bg-red-50 border-red-300 text-red-700';
+        html = '<i class="fa-solid fa-triangle-exclamation"></i> Received ₹' + inr(b.paid, 2) + ' is ₹' + inr(b.excess, 2) + ' MORE than the bill total.';
+      } else if (b.balance > 0) {
+        cls = 'bg-amber-50 border-amber-300 text-amber-800';
+        html = 'Received ₹' + inr(b.paid, 2) + ' &bull; Balance due ₹' + inr(b.balance, 2);
+      } else {
+        cls = 'bg-emerald-50 border-emerald-300 text-emerald-700';
+        html = '<i class="fa-solid fa-circle-check"></i> Fully paid &bull; ₹' + inr(b.paid, 2);
+      }
+      el.className = 'text-xs font-semibold rounded-lg px-3 py-2 border ' + cls;
+      el.innerHTML = html;
+    }
+
+    // ---------- DRAFT PERSISTENCE ----------
+    function saveActiveDraft() {
+      try {
+        const draft = {
+          invNumber: dom.displayInvNumber.textContent,
+          custName: dom.custName.value,
+          custPhone: dom.custPhone.value,
+          custAddress: dom.custAddress.value,
+          custPan: dom.custPan.value,
+          invDateTime: dom.invDateTime.value,
+          items: AppState.currentInvoice.items,
+          pay: paymentForm()
+        };
+        localStorage.setItem('asj_active_draft', JSON.stringify(draft));
+      } catch (e) {}
+    }
+
+    function restoreDraftOrNew() {
+      try {
+        const savedDraft = localStorage.getItem('asj_active_draft');
+        if (savedDraft) {
+          const draft = JSON.parse(savedDraft);
+          dom.displayInvNumber.textContent = draft.invNumber || generateNewInvoiceNumber();
+          AppState.currentInvoice.number = dom.displayInvNumber.textContent;
+          dom.custName.value = draft.custName || '';
+          dom.custPhone.value = draft.custPhone || '';
+          dom.custAddress.value = draft.custAddress || '';
+          dom.custPan.value = draft.custPan || '';
+          dom.invDateTime.value = draft.invDateTime || getDefaultDateTime();
+
+          if (draft.items && draft.items.length > 0) {
+            AppState.currentInvoice.items = draft.items;
+            renderItemRows();
+          } else {
+            initDefaultItem();
+          }
+          // drafts from older builds kept payment fields at the top level
+          applyPaymentForm(draft.pay || { mode: draft.paymentMode, discount: draft.amtDiscount, amtPaid: draft.amtPaid });
+          return;
+        }
+      } catch (e) { console.warn('Draft restore error:', e); }
+
+      generateNewInvoiceNumber();
+      dom.invDateTime.value = getDefaultDateTime();
+      dom.custName.value = '';
+      dom.custPhone.value = '';
+      dom.custAddress.value = AppState.shopSettings.defaultCity || '';
+      dom.custPan.value = '';
+      applyPaymentForm({});
+      initDefaultItem();
+    }
+
+    function initDefaultItem() {
+      AppState.currentInvoice.items = [];
+      addItemRow({ name: "", metal: "Gold 22K (916)", grossWt: "", stoneWt: "", makingPercent: "" });
+    }
+
+    function generateNewInvoiceNumber() {
+      const now = new Date();
+      const datePart = now.getFullYear().toString() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+      const seq = String(AppState.records.length + 1).padStart(3, '0');
+      const invNo = 'ASJ-' + datePart + '-' + seq;
+      AppState.currentInvoice.number = invNo;
+      dom.displayInvNumber.textContent = invNo;
+      return invNo;
+    }
+
+    function getDefaultDateTime() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      return now.toISOString().slice(0, 16);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      dom.toastMsg.textContent = msg;
+      dom.appToast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { dom.appToast.classList.add('hidden'); }, 3000);
+    }
+
+    // ---------- TAB SWITCHING ----------
+    function switchTab(target) {
+      [dom.tabBilling, dom.tabPrint, dom.tabRecords, dom.tabGuide].forEach(el => el.classList.add('hidden'));
+      [dom.tabBtnBilling, dom.tabBtnPrint, dom.tabBtnRecords, dom.tabBtnGuide].forEach(btn => {
+        btn.classList.remove('border-amber-600', 'text-amber-700');
+        btn.classList.add('border-transparent', 'text-slate-500');
+      });
+
+      if (target === 'billing') {
+        dom.tabBilling.classList.remove('hidden');
+        dom.tabBtnBilling.classList.add('border-amber-600', 'text-amber-700');
+      } else if (target === 'print') {
+        recalculateAll();
+        renderInvoicePreview();
+        dom.tabPrint.classList.remove('hidden');
+        dom.tabBtnPrint.classList.add('border-amber-600', 'text-amber-700');
+        fitPreview();
+        setTimeout(fitPreview, 120);
+      } else if (target === 'records') {
+        renderRecordsTable();
+        dom.tabRecords.classList.remove('hidden');
+        dom.tabBtnRecords.classList.add('border-amber-600', 'text-amber-700');
+      } else if (target === 'guide') {
+        dom.tabGuide.classList.remove('hidden');
+        dom.tabBtnGuide.classList.add('border-amber-600', 'text-amber-700');
+      }
+    }
+
+    // ---------- ITEMS (MAKING CHARGES AS PERCENTAGE) ----------
+    function addItemRow(initialData) {
+      initialData = initialData || {};
+      const id = 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+      const metal = initialData.metal || "Gold 22K (916)";
+      let defaultRate = AppState.rates.gold22k;
+      if (metal.includes('24K')) defaultRate = AppState.rates.gold24k;
+      else if (metal.includes('18K')) defaultRate = AppState.rates.gold18k;
+      else if (metal.includes('Silver')) defaultRate = AppState.rates.silver;
+
+      const item = {
+        id: id,
+        name: initialData.name || "",
+        metal: metal,
+        hsn: metal.includes('Silver') ? "7114" : "7113",
+        grossWt: initialData.grossWt !== undefined && initialData.grossWt !== "" ? parseFloat(initialData.grossWt) : 0,
+        stoneWt: initialData.stoneWt !== undefined && initialData.stoneWt !== "" ? parseFloat(initialData.stoneWt) : 0,
+        netWt: 0,
+        rate: initialData.rate !== undefined ? initialData.rate : defaultRate,
+        stoneVal: initialData.stoneVal || 0,
+        makingPercent: initialData.makingPercent !== undefined && initialData.makingPercent !== "" ? parseFloat(initialData.makingPercent) : 0,
+        makingTotal: 0,
+        total: 0
+      };
+
+      AppState.currentInvoice.items.push(item);
+      renderItemRows();
+      recalculateAll();
+      saveActiveDraft();
+    }
+
+    function removeItemRow(id) {
+      AppState.currentInvoice.items = AppState.currentInvoice.items.filter(it => it.id !== id);
+      renderItemRows();
+      recalculateAll();
+      saveActiveDraft();
+    }
+
+    function renderItemRows() {
+      dom.itemsContainer.innerHTML = '';
+      AppState.currentInvoice.items.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = "p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2 relative";
+        row.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[10px] font-extrabold">${index + 1}</span>
+              Item #${index + 1}
+            </span>
+            <button class="text-red-500 hover:text-red-700 text-xs font-semibold p-1" onclick="removeItemRow('${esc(item.id)}')">
+              <i class="fa-solid fa-trash-can"></i> Remove
+            </button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="col-span-2">
+              <label class="block text-[10px] font-semibold text-slate-500">Item Description</label>
+              <input type="text" value="${esc(item.name)}" placeholder="e.g. Ring, Chain, Bangle" oninput="updateItemField('${esc(item.id)}', 'name', this.value)" class="w-full border rounded px-2 py-1 bg-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Metal & Purity</label>
+              <select onchange="updateItemMetal('${esc(item.id)}', this.value)" class="w-full border rounded px-1.5 py-1 bg-white font-medium">
+                <option value="Gold 22K (916)" ${item.metal === 'Gold 22K (916)' ? 'selected' : ''}>Gold 22K (916)</option>
+                <option value="Gold 24K (999)" ${item.metal === 'Gold 24K (999)' ? 'selected' : ''}>Gold 24K (999)</option>
+                <option value="Gold 18K (750)" ${item.metal === 'Gold 18K (750)' ? 'selected' : ''}>Gold 18K (750)</option>
+                <option value="Silver 999" ${item.metal === 'Silver 999' ? 'selected' : ''}>Silver 999</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Rate (₹/g)</label>
+              <input type="number" value="${item.rate}" oninput="updateItemField('${esc(item.id)}', 'rate', parseFloat(this.value)||0)" class="w-full border rounded px-2 py-1 bg-white font-semibold">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Gross Wt (g)</label>
+              <input type="number" step="0.001" value="${item.grossWt || ''}" placeholder="0.000" oninput="updateItemField('${esc(item.id)}', 'grossWt', parseFloat(this.value)||0)" class="w-full border rounded px-2 py-1 bg-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Stone / Less (g)</label>
+              <input type="number" step="0.001" value="${item.stoneWt || ''}" placeholder="0.000" oninput="updateItemField('${esc(item.id)}', 'stoneWt', parseFloat(this.value)||0)" class="w-full border rounded px-2 py-1 bg-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Making (%)</label>
+              <input type="number" step="0.1" value="${item.makingPercent || ''}" placeholder="e.g. 12%" oninput="updateItemField('${esc(item.id)}', 'makingPercent', parseFloat(this.value)||0)" class="w-full border rounded px-2 py-1 bg-white font-semibold text-amber-800">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Item Total (₹)</label>
+              <input type="text" id="itemTotal_${esc(item.id)}" readonly value="₹${inr(item.total)}" class="w-full border rounded px-2 py-1 bg-amber-50 font-bold text-slate-900">
+            </div>
+          </div>
+        `;
+        dom.itemsContainer.appendChild(row);
+      });
+    }
+
+    function updateItemField(id, field, value) {
+      const it = AppState.currentInvoice.items.find(i => i.id === id);
+      if (it) {
+        it[field] = value;
+        recalculateAll();
+        saveActiveDraft();
+      }
+    }
+
+    function updateItemMetal(id, metal) {
+      const it = AppState.currentInvoice.items.find(i => i.id === id);
+      if (it) {
+        it.metal = metal;
+        it.hsn = metal.includes('Silver') ? "7114" : "7113";
+        if (metal.includes('24K')) it.rate = AppState.rates.gold24k;
+        else if (metal.includes('22K')) it.rate = AppState.rates.gold22k;
+        else if (metal.includes('18K')) it.rate = AppState.rates.gold18k;
+        else if (metal.includes('Silver')) it.rate = AppState.rates.silver;
+        renderItemRows();
+        recalculateAll();
+        saveActiveDraft();
+      }
+    }
+
+    // ---------- CALCULATION ----------
+    function recalculateAll() {
+      let totalNet = 0;
+      let itemsSubtotal = 0;
+
+      AppState.currentInvoice.items.forEach(it => {
+        it.netWt = Math.max(0, (it.grossWt || 0) - (it.stoneWt || 0));
+        const metalAmt = it.netWt * (it.rate || 0);
+        it.makingTotal = metalAmt * ((it.makingPercent || 0) / 100); // Making = % of metal value
+        it.total = metalAmt + (it.stoneVal || 0) + it.makingTotal;
+
+        const rowTotalEl = document.getElementById('itemTotal_' + it.id);
+        if (rowTotalEl) rowTotalEl.value = '₹' + inr(it.total);
+
+        totalNet += it.netWt;
+        itemsSubtotal += it.total;
+      });
+
+      // Only bills saved by older builds carry a pre-tax exchange deduction
+      const legacyOld = AppState.currentInvoice.payment.legacyOldDeduction || 0;
+      const taxableAmt = Math.max(0, itemsSubtotal - legacyOld);
+      const gst = taxableAmt * (GST_RATE / 100);
+      const totalBeforeDiscount = taxableAmt + gst;
+      const discount = parseFloat(dom.amtDiscount.value) || 0;          // POST-TAX discount
+      const exact = totalBeforeDiscount - discount;
+      const grandTotal = Math.max(0, Math.round(exact));
+
+      const p = AppState.currentInvoice.payment;
+      p.subtotal = itemsSubtotal;
+      p.taxableAmt = taxableAmt;
+      p.gst = gst;
+      p.discount = discount;
+      p.totalBeforeDiscount = totalBeforeDiscount;
+      p.roundOff = grandTotal - Math.max(0, exact);
+      p.grandTotal = grandTotal;
+
+      dom.sumNetWeight.textContent = totalNet.toFixed(3) + ' g';
+      dom.sumSubtotal.textContent = '₹' + inr(itemsSubtotal);
+      dom.sumGst.textContent = '₹' + inr(gst);
+      dom.sumDiscount.textContent = '- ₹' + inr(discount);
+      dom.sumGrandTotal.textContent = '₹' + inr(grandTotal);
+      dom.amountInWords.textContent = numberToWordsIndian(grandTotal) + ' Only';
+
+      autoFillCash();
+      updatePayStatus();
+    }
+
+    function numberToWordsIndian(n) {
+      n = Math.round(n || 0);
+      if (n === 0) return 'Rupees Zero';
+      const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
+      const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const two = (x) => (x > 19 ? b[Math.floor(x / 10)] + ' ' + a[x % 10] : a[x]);
+
+      let words = 'Rupees ';
+      const crore = Math.floor(n / 10000000); n %= 10000000;
+      const lakh = Math.floor(n / 100000); n %= 100000;
+      const thousand = Math.floor(n / 1000); n %= 1000;
+      const hundred = Math.floor(n / 100); n %= 100;
+
+      if (crore > 0) words += two(crore) + 'Crore ';
+      if (lakh > 0) words += two(lakh) + 'Lakh ';
+      if (thousand > 0) words += two(thousand) + 'Thousand ';
+      if (hundred > 0) words += two(hundred) + 'Hundred ';
+      if (n > 0) words += two(n);
+      return words.replace(/\s+/g, ' ').trim();
+    }
+
+    // ---------- INVOICE: A4 TAX INVOICE ----------
+    // Self-contained CSS: the same stylesheet is used for the on-screen preview,
+    // the PDF export and the native Android print job, so they always match.
+    const INVOICE_CSS = `
+      .asj-sheet, .asj-sheet * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .asj-sheet { width: 100%; min-height: 284mm; display: flex; flex-direction: column; background: #fff; color: #1f2937;
+        font-family: "Helvetica Neue", Helvetica, Arial, "Noto Sans", sans-serif; font-size: 11.5px; line-height: 1.45;
+        padding: 8mm 9mm 7mm; position: relative;
+        box-shadow: inset 0 0 0 0.6mm #b8860b, inset 0 0 0 1.5mm #ffffff, inset 0 0 0 1.9mm #e2c26b; }
+      .asj-sheet p { margin: 0; }
+      .asj-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
+      .asj-brand { display: flex; align-items: center; gap: 4.5mm; }
+      .asj-logo { width: 21mm; height: 21mm; flex: none; }
+      .asj-logo svg { width: 100%; height: 100%; display: block; }
+      .asj-name { font-family: Georgia, "Times New Roman", "Noto Serif", serif; font-size: 21px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; color: #141c33; text-transform: uppercase; line-height: 1.1; }
+      .asj-tag { color: #a16d0a; font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 1.2mm; }
+      .asj-contact { color: #4b5563; font-size: 10.5px; margin-top: 1.6mm; }
+      .asj-contact b { color: #1f2937; }
+      .asj-meta { text-align: right; flex: none; }
+      .asj-badge { display: inline-block; background: #141c33; color: #f3dc9a; font-weight: 800; letter-spacing: 0.18em; font-size: 11px; padding: 1.6mm 4.5mm; border-radius: 1mm; }
+      .asj-meta table { margin: 2.5mm 0 0 auto; border-collapse: collapse; }
+      .asj-meta td { padding: 0.5mm 0 0.5mm 3mm; font-size: 10.5px; }
+      .asj-meta td.k { color: #6b7280; text-align: right; }
+      .asj-meta td.v { color: #111827; font-weight: 700; text-align: right; font-family: "Courier New", monospace; }
+      .asj-rule { height: 0.9mm; margin: 4mm 0 4mm; background: linear-gradient(90deg, #b8860b, #e8cd77 50%, #b8860b); border-radius: 1mm; }
+      .asj-parties { display: flex; gap: 5mm; }
+      .asj-box { flex: 1; background: #faf7ee; border: 0.2mm solid #eadfc1; border-left: 1mm solid #b8860b; border-radius: 1mm; padding: 2.6mm 3.6mm; }
+      .asj-lbl { font-size: 9.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #8a6508; margin-bottom: 1.2mm; }
+      .asj-cust-name { font-size: 14px; font-weight: 700; color: #111827; }
+      .asj-line { color: #374151; }
+      .asj-row { display: flex; justify-content: space-between; gap: 4mm; }
+      .asj-row .k { color: #4b5563; }
+      .asj-row .v { font-weight: 700; color: #111827; text-align: right; }
+      .asj-sub { color: #6b7280; font-size: 9.5px; }
+      .asj-bad { color: #b91c1c; }
+      .asj-items { flex: 1; margin-top: 4.5mm; display: flex; flex-direction: column; border: 0.25mm solid #d9d4c3; border-radius: 1mm; overflow: hidden;
+        background-image:
+          linear-gradient(to right, transparent calc(6% - 0.5px), #ece7d6 calc(6% - 0.5px), #ece7d6 calc(6% + 0.5px), transparent calc(6% + 0.5px)),
+          linear-gradient(to right, transparent calc(38% - 0.5px), #ece7d6 calc(38% - 0.5px), #ece7d6 calc(38% + 0.5px), transparent calc(38% + 0.5px)),
+          linear-gradient(to right, transparent calc(49% - 0.5px), #ece7d6 calc(49% - 0.5px), #ece7d6 calc(49% + 0.5px), transparent calc(49% + 0.5px)),
+          linear-gradient(to right, transparent calc(60% - 0.5px), #ece7d6 calc(60% - 0.5px), #ece7d6 calc(60% + 0.5px), transparent calc(60% + 0.5px)),
+          linear-gradient(to right, transparent calc(72% - 0.5px), #ece7d6 calc(72% - 0.5px), #ece7d6 calc(72% + 0.5px), transparent calc(72% + 0.5px)),
+          linear-gradient(to right, transparent calc(84% - 0.5px), #ece7d6 calc(84% - 0.5px), #ece7d6 calc(84% + 0.5px), transparent calc(84% + 0.5px)); }
+      .asj-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      .asj-table th { white-space: nowrap; background: #141c33; color: #f3dc9a; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2.6mm 1.8mm; text-align: right; }
+      .asj-table td { padding: 2.4mm 1.8mm; font-size: 11px; text-align: right; vertical-align: top; border-bottom: 0.2mm solid #ece7d6; font-variant-numeric: tabular-nums; }
+      .asj-table th.l, .asj-table td.l { text-align: left; }
+      .asj-table th.c, .asj-table td.c { text-align: center; }
+      .asj-table td.desc b { font-size: 11.5px; color: #111827; }
+      .asj-table td.amt { font-weight: 700; color: #111827; }
+      .asj-bottom { display: flex; gap: 5mm; margin-top: 4.5mm; align-items: flex-start; }
+      .asj-bottom > .left { flex: 1.1; display: flex; flex-direction: column; gap: 3mm; }
+      .asj-bottom > .right { flex: 1; }
+      .asj-words { font-weight: 700; color: #7c4a03; font-style: italic; font-size: 11px; }
+      .asj-totals { border: 0.25mm solid #d9d4c3; border-radius: 1mm; overflow: hidden; }
+      .asj-totals .r { display: flex; justify-content: space-between; padding: 1.8mm 3.4mm; border-bottom: 0.2mm solid #ece7d6; }
+      .asj-totals .r .k { color: #4b5563; }
+      .asj-totals .r .v { font-weight: 600; font-family: "Courier New", monospace; color: #111827; }
+      .asj-totals .r.disc .k, .asj-totals .r.disc .v { color: #047857; font-weight: 700; }
+      .asj-totals .grand { display: flex; justify-content: space-between; align-items: center; padding: 3mm 3.4mm; background: #141c33; color: #f3dc9a; }
+      .asj-totals .grand .k { font-weight: 800; letter-spacing: 0.1em; font-size: 12px; }
+      .asj-totals .grand .v { font-weight: 800; font-size: 17px; font-family: "Courier New", monospace; }
+      .asj-foot { margin-top: 5mm; display: flex; justify-content: space-between; align-items: flex-end; min-height: 26mm; }
+      .asj-sign { width: 62mm; text-align: center; font-size: 10.5px; color: #374151; }
+      .asj-sign .line { border-top: 0.3mm solid #6b7280; padding-top: 1.6mm; }
+      .asj-sign b { color: #111827; text-transform: uppercase; }
+      .asj-thanks { text-align: center; margin-top: 4mm; padding-top: 2.4mm; border-top: 0.2mm dashed #cbb98a; color: #6b7280; font-size: 10px; }
+      .asj-thanks b { color: #8a6508; }
+    `;
+
+    function a4InvoiceHtml() {
+      const inv = AppState.currentInvoice;
+      const shop = AppState.shopSettings;
+      const p = inv.payment;
+      const b = getPaymentBreakdown();
+      const money = (n, d) => '₹' + inr(n, d === undefined ? 2 : d);
+
+      // ---- item rows ----
+      const rows = inv.items.map((it, idx) => `
+        <tr>
+          <td class="c">${idx + 1}</td>
+          <td class="l desc"><b>${esc(it.name || 'Jewellery Item')}</b><div class="asj-sub">${esc(it.metal)} &nbsp;|&nbsp; HSN: ${esc(it.hsn)}</div></td>
+          <td>${(it.grossWt || 0).toFixed(3)}</td>
+          <td>${(it.netWt || 0).toFixed(3)}</td>
+          <td>${inr(it.rate || 0, 2)}</td>
+          <td>${it.makingPercent || 0}%</td>
+          <td class="amt">${inr(it.total || 0, 2)}</td>
+        </tr>`).join('');
+
+      // ---- customer block (only filled fields are shown) ----
+      const c = { name: dom.custName.value.trim(), addr: dom.custAddress.value.trim(), phone: dom.custPhone.value.trim(), pan: dom.custPan.value.trim() };
+      const custHtml = `
+        <div class="asj-box">
+          <div class="asj-lbl">Billed To</div>
+          <div class="asj-cust-name">${esc(c.name || 'Walk-in Customer')}</div>
+          ${c.addr ? `<div class="asj-line">${esc(c.addr)}</div>` : ''}
+          ${c.phone ? `<div class="asj-line">Mobile: ${esc(c.phone)}</div>` : ''}
+          ${c.pan ? `<div class="asj-line"><b>PAN / Aadhaar:</b> ${esc(c.pan)}</div>` : ''}
+        </div>`;
+
+      // ---- payment block ----
+      let payRows = `<div class="asj-row"><span class="k">Mode</span><span class="v">${esc(b.mode)}</span></div>`;
+      if (b.split) {
+        b.parts.forEach(pt => {
+          payRows += `<div class="asj-row"><span class="k">${esc(pt.label)}${pt.detail ? `<div class="asj-sub">${esc(pt.detail)}</div>` : ''}</span><span class="v">${money(pt.amount)}</span></div>`;
+        });
+      } else if (b.balance > 0) {
+        payRows += `<div class="asj-row"><span class="k">Amount Paid</span><span class="v">${money(b.paid)}</span></div>`;
+      }
+      if (b.balance > 0) {
+        payRows += `<div class="asj-row asj-bad"><span class="k asj-bad">Balance Due</span><span class="v asj-bad">${money(b.balance)}</span></div>`;
+      }
+      const payHtml = `<div class="asj-box"><div class="asj-lbl">Payment Details</div>${payRows}</div>`;
+
+      // ---- bank / UPI (only if filled) ----
+      const bankHtml = (shop.bank || shop.upi) ? `
+        <div class="asj-box">
+          <div class="asj-lbl">Bank Details for RTGS / NEFT</div>
+          ${shop.bank ? `<div class="asj-line">${esc(shop.bank)}</div>` : ''}
+          ${shop.upi ? `<div class="asj-line"><b>UPI ID:</b> ${esc(shop.upi)}</div>` : ''}
+        </div>` : '';
+
+      // ---- totals ----
+      const half = p.gst / 2;
+      let totals = `<div class="r"><span class="k">Subtotal</span><span class="v">${money(p.subtotal)}</span></div>`;
+      if (p.legacyOldDeduction > 0) totals += `<div class="r"><span class="k">Old Metal Exchange</span><span class="v">- ${money(p.legacyOldDeduction)}</span></div>`;
+      totals += `<div class="r"><span class="k">CGST (${GST_RATE / 2}%)</span><span class="v">${money(half)}</span></div>`;
+      totals += `<div class="r"><span class="k">SGST (${GST_RATE / 2}%)</span><span class="v">${money(half)}</span></div>`;
+      if (p.discount > 0) {
+        totals += `<div class="r"><span class="k">Total incl. GST</span><span class="v">${money(p.totalBeforeDiscount)}</span></div>`;
+        totals += `<div class="r disc"><span class="k">Special Discount</span><span class="v">- ${money(p.discount)}</span></div>`;
+      }
+      if (Math.abs(p.roundOff) >= 0.005) {
+        totals += `<div class="r"><span class="k">Round Off</span><span class="v">${p.roundOff > 0 ? '+' : '-'} ${money(Math.abs(p.roundOff))}</span></div>`;
+      }
+
+      // ---- header contact line ----
+      const contact = [];
+      if (shop.phone) contact.push(`Tel: <b>${esc(shop.phone)}</b>`);
+      if (shop.gstin) contact.push(`GSTIN: <b>${esc(shop.gstin)}</b>`);
+
+      return `
+      <div class="asj-sheet">
+        <div class="asj-head">
+          <div class="asj-brand">
+            <div class="asj-logo">${asjLogoSvg(80, 'Inv')}</div>
+            <div>
+              <div class="asj-name">${esc(shop.name)}</div>
+              <div class="asj-tag">Gold, Diamond &amp; Silver Ornaments</div>
+              <div class="asj-contact">${esc(shop.address)}${contact.length ? '<br>' + contact.join(' &nbsp;&nbsp;|&nbsp;&nbsp; ') : ''}</div>
+            </div>
+          </div>
+          <div class="asj-meta">
+            <div class="asj-badge">TAX INVOICE</div>
+            <table>
+              <tr><td class="k">Invoice No</td><td class="v">${esc(inv.number)}</td></tr>
+              <tr><td class="k">Date</td><td class="v">${esc(fmtDateTime(dom.invDateTime.value))}</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="asj-rule"></div>
+
+        <div class="asj-parties">${custHtml}</div>
+
+        <div class="asj-items">
+          <table class="asj-table">
+            <colgroup><col style="width:6%"><col style="width:32%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:16%"></colgroup>
+            <thead><tr>
+              <th class="c">#</th><th class="l">Description</th><th>Gross (g)</th><th>Net (g)</th><th>Rate (₹/g)</th><th>Making %</th><th>Amount (₹)</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+
+        <div class="asj-bottom">
+          <div class="left">
+            <div class="asj-box"><div class="asj-lbl">Amount in Words</div><div class="asj-words">${esc(numberToWordsIndian(p.grandTotal))} Only</div></div>
+            ${payHtml}
+            ${bankHtml}
+          </div>
+          <div class="right">
+            <div class="asj-totals">
+              ${totals}
+              <div class="grand"><span class="k">GRAND TOTAL</span><span class="v">${money(p.grandTotal, 0)}</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="asj-foot">
+          <div class="asj-sign"><div class="line">Customer Signature</div></div>
+          <div class="asj-sign"><div class="line">For <b>${esc(shop.name)}</b><br>Authorized Signatory</div></div>
+        </div>
+        <div class="asj-thanks"><b>Thank you for choosing ${esc(shop.name)}.</b>${shop.terms ? ' &nbsp;' + esc(shop.terms) : ''}</div>
+      </div>`;
+    }
+
+    // ---------- INVOICE: 3-INCH THERMAL ----------
+    function thermalInvoiceHtml() {
+      const inv = AppState.currentInvoice;
+      const shop = AppState.shopSettings;
+      const b = getPaymentBreakdown();
+      let payLines = `<div class="flex justify-between"><span>PAID BY:</span><span>${esc(b.mode)}</span></div>`;
+      if (b.split) b.parts.forEach(pt => { payLines += `<div class="flex justify-between"><span>${esc(pt.label)}:</span><span>₹${inr(pt.amount, 2)}</span></div>`; });
+      if (b.balance > 0) payLines += `<div class="flex justify-between font-bold"><span>BALANCE DUE:</span><span>₹${inr(b.balance, 2)}</span></div>`;
+
+      return `
+          <div class="text-center pb-2 border-b-2 border-dashed border-slate-400">
+            <div style="display:flex;justify-content:center;margin-bottom:4px">${asjLogoSvg(44, 'Th')}</div>
+            <h2 class="serif-brand font-bold text-base uppercase tracking-wider text-slate-950">${esc(shop.name)}</h2>
+            <p class="text-[10px] text-slate-600">${esc(shop.address)}</p>
+            ${shop.phone ? `<p class="text-[10px] text-slate-600">Ph: ${esc(shop.phone)}</p>` : ''}
+            ${shop.gstin ? `<p class="text-[10px] font-bold text-slate-700 mt-0.5">GSTIN: ${esc(shop.gstin)}</p>` : ''}
+          </div>
+          <div class="py-2 border-b border-dashed border-slate-400 text-[10px] space-y-0.5">
+            <div class="flex justify-between font-bold"><span>BILL NO:</span><span>${esc(inv.number)}</span></div>
+            <div class="flex justify-between"><span>DATE:</span><span>${esc(fmtDateTime(dom.invDateTime.value))}</span></div>
+            ${dom.custName.value ? `<div class="flex justify-between font-bold"><span>CUSTOMER:</span><span>${esc(dom.custName.value)}</span></div>` : ''}
+            ${dom.custPhone.value ? `<div class="flex justify-between"><span>PHONE:</span><span>${esc(dom.custPhone.value)}</span></div>` : ''}
+            ${dom.custAddress.value ? `<div class="flex justify-between"><span>ADDR:</span><span class="truncate max-w-[180px]">${esc(dom.custAddress.value)}</span></div>` : ''}
+          </div>
+          <table class="w-full my-2 text-[10px] border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 font-bold text-slate-800">
+                <th class="text-left py-1">ITEM</th>
+                <th class="text-right py-1">NET(G)</th>
+                <th class="text-right py-1">MKG%</th>
+                <th class="text-right py-1">AMT(₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${inv.items.map(it => `
+                <tr class="border-b border-dashed border-slate-200">
+                  <td class="py-1 text-left">${esc(it.name || 'Jewellery')}<br><span class="text-[8px]">${esc(it.metal)}</span></td>
+                  <td class="py-1 text-right">${(it.netWt || 0).toFixed(3)}</td>
+                  <td class="py-1 text-right">${it.makingPercent || 0}%</td>
+                  <td class="py-1 text-right font-bold">₹${inr(it.total || 0)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div class="border-t border-dashed border-slate-400 pt-1 text-[10px] space-y-0.5">
+            <div class="flex justify-between"><span>Subtotal:</span><span>₹${inr(inv.payment.subtotal, 2)}</span></div>
+            <div class="flex justify-between"><span>GST (${GST_RATE}%):</span><span>₹${inr(inv.payment.gst, 2)}</span></div>
+            ${inv.payment.discount > 0 ? `<div class="flex justify-between text-emerald-700 font-bold"><span>Discount:</span><span>- ₹${inr(inv.payment.discount, 2)}</span></div>` : ''}
+            <div class="flex justify-between font-extrabold text-xs pt-1 border-t border-slate-800">
+              <span>GRAND TOTAL:</span>
+              <span>₹${inr(inv.payment.grandTotal)}</span>
+            </div>
+          </div>
+          <div class="border-t border-dashed border-slate-400 mt-2 pt-1 text-[10px] space-y-0.5">${payLines}</div>
+          <div class="text-center pt-3 text-[9px] text-slate-500 border-t border-dashed border-slate-400 mt-2">
+            <p class="font-bold text-slate-800">Thank you for visiting ${esc(shop.name)}!</p>
+            ${shop.terms ? `<p>${esc(shop.terms)}</p>` : ''}
+          </div>`;
+    }
+
+    function renderInvoicePreview() {
+      const isThermal = AppState.printTemplate === 'thermal';
+      if (isThermal) {
+        dom.printContainer.className = "bg-white p-4 shadow-xl border border-slate-300 rounded text-slate-900 w-full max-w-[340px] text-xs font-mono";
+        dom.printContainer.style.width = '';
+        dom.printContainer.innerHTML = thermalInvoiceHtml();
+        dom.printFit.classList.remove('a4');
+      } else {
+        dom.printContainer.className = '';
+        dom.printContainer.style.width = '200mm'; // A4 width minus 2 x 5mm page margin
+        dom.printContainer.innerHTML = '<style>' + INVOICE_CSS + '</style>' + a4InvoiceHtml();
+        dom.printFit.classList.add('a4');
+      }
+    }
+
+    // Scale the 200mm-wide A4 sheet down to fit the phone screen
+    function fitPreview() {
+      const fit = dom.printFit, scaler = dom.printScaler, cont = dom.printContainer;
+      if (AppState.printTemplate !== 'a4') {
+        fit.style.width = ''; fit.style.height = ''; scaler.style.width = ''; scaler.style.transform = '';
+        return;
+      }
+      const avail = dom.printWrapper.clientWidth;
+      if (!avail) return;
+      const cw = cont.offsetWidth, ch = cont.offsetHeight;
+      if (!cw || !ch) return;
+      const s = Math.min(1, (avail - 2) / cw);
+      scaler.style.width = cw + 'px';
+      scaler.style.transform = 'scale(' + s + ')';
+      fit.style.width = (cw * s) + 'px';
+      fit.style.height = (ch * s) + 'px';
+    }
+
+    // ---------- STANDALONE HTML FOR NATIVE PRINT ----------
+    function buildStandalonePrintHtml() {
+      const isThermal = AppState.printTemplate === 'thermal';
+      const title = 'Invoice ' + esc(AppState.currentInvoice.number);
+
+      if (!isThermal) {
+        return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+          '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+          '<title>' + title + '</title><style>' +
+          'html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+          '@page{size:A4 portrait;margin:0}' + INVOICE_CSS +
+          '</style></head><body>' + a4InvoiceHtml() + '</body></html>';
+      }
+
+      const billHtml = thermalInvoiceHtml();
+      return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <style>
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 4px; color: #0f172a; background: #ffffff; font-size: 11px; line-height: 1.4; width: 76mm; }
+    h1, h2, h3, p { margin: 0 0 3px 0; }
+    .serif-brand { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.05em; }
+    .text-center { text-align: center; } .text-right { text-align: right; } .text-left { text-align: left; }
+    .font-bold { font-weight: 700; } .font-extrabold { font-weight: 800; }
+    .uppercase { text-transform: uppercase; }
+    .flex { display: flex; } .justify-between { justify-content: space-between; gap: 6px; }
+    .w-full { width: 100%; }
+    .border-b-2 { border-bottom: 2px solid #94a3b8; } .border-b { border-bottom: 1px solid #cbd5e1; } .border-t { border-top: 1px solid #cbd5e1; }
+    .border-dashed { border-style: dashed; }
+    .pb-2 { padding-bottom: 6px; } .pt-1 { padding-top: 4px; } .pt-3 { padding-top: 8px; } .py-1 { padding-top: 3px; padding-bottom: 3px; } .py-2 { padding-top: 6px; padding-bottom: 6px; }
+    .mt-2 { margin-top: 6px; } .my-2 { margin-top: 6px; margin-bottom: 6px; }
+    .text-red-600 { color: #dc2626; } .text-emerald-700 { color: #047857; }
+    .text-slate-500, .text-slate-600 { color: #475569; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { font-size: 10px; vertical-align: top; }
+    @page { margin: 5mm; size: 80mm auto; }
+  </style>
+</head>
+<body>${billHtml}</body>
+</html>`;
+    }
+
+    // ---------- PDF ----------
+    function pdfOptions() {
+      const isThermal = AppState.printTemplate === 'thermal';
+      return {
+        margin: isThermal ? [4, 4, 4, 4] : [5, 5, 5, 5],
+        filename: AppState.currentInvoice.number + '.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, letterRendering: true, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: isThermal ? [80, 220] : 'a4', orientation: 'portrait' }
+      };
+    }
+
+    async function generatePdfBlob() {
+      recalculateAll();
+      renderInvoicePreview();
+      return await html2pdf().set(pdfOptions()).from(dom.printContainer).output('blob');
+    }
+
+    async function downloadInvoicePdf() {
+      if (!checkPaymentBeforeOutput()) return;
+      showToast("Generating PDF download...");
+      recalculateAll();
+      renderInvoicePreview();
+      try {
+        await html2pdf().set(pdfOptions()).from(dom.printContainer).save();
+        showToast("PDF downloaded successfully!");
+      } catch (err) {
+        console.error("PDF download failed:", err);
+        showToast("PDF generation failed. Use Print Directly and choose Save as PDF.");
+      }
+    }
+
+    // ---------- WHATSAPP ----------
+    async function handleSendWhatsappPdf() {
+      if (!checkPaymentBeforeOutput()) return;
+      const phoneInput = dom.whatsappRecipientPhone.value.trim().replace(/\D/g, '');
+      const custName = dom.custName.value.trim() || 'Valued Customer';
+      const invNo = AppState.currentInvoice.number;
+      const total = AppState.currentInvoice.payment.grandTotal.toLocaleString('en-IN');
+      const shareText = `Namaste ${custName}, please find attached your Tax Invoice ${invNo} from ${AppState.shopSettings.name}, ${AppState.shopSettings.address}. Grand Total: ₹${total}. Thank you for your business!`;
+      const fileName = invNo + '.pdf';
+
+      dom.whatsappStatusMsg.classList.remove('hidden');
+      dom.whatsappStatusMsg.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Generating official PDF bill...';
+
+      try {
+        const pdfBlob = await generatePdfBlob();
+
+        if (window.AndroidPrint && typeof window.AndroidPrint.sharePdfBase64 === 'function') {
+          const reader = new FileReader();
+          reader.onloadend = function () {
+            const base64Data = (reader.result || '').split(',')[1];
+            if (base64Data) {
+              window.AndroidPrint.sharePdfBase64(base64Data, fileName, shareText);
+              dom.whatsappModal.classList.add('hidden');
+              showToast("Opening WhatsApp with attached PDF...");
+            }
+          };
+          reader.readAsDataURL(pdfBlob);
+          return;
+        }
+
+        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+          await navigator.share({ files: [pdfFile], title: 'Bill ' + invNo });
+          dom.whatsappModal.classList.add('hidden');
+          showToast("Bill PDF shared!");
+          return;
+        }
+
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        dom.whatsappStatusMsg.innerHTML = '<i class="fa-solid fa-circle-info mr-1 text-blue-600"></i> PDF downloaded! Opening WhatsApp...';
+        setTimeout(() => {
+          const targetPhone = phoneInput.length === 10 ? '91' + phoneInput : phoneInput;
+          const waUrl = targetPhone ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(shareText)}` : `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+          window.open(waUrl, '_blank');
+          dom.whatsappModal.classList.add('hidden');
+          showToast("PDF downloaded! Attach it in WhatsApp by tapping Document.");
+        }, 600);
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error("WhatsApp PDF sharing error:", err);
+          showToast("Downloading PDF file instead...");
+          downloadInvoicePdf();
+        }
+      } finally {
+        dom.whatsappStatusMsg.classList.add('hidden');
+      }
+    }
+
+    function handleSendWhatsappText() {
+      const phoneInput = dom.whatsappRecipientPhone.value.trim().replace(/\D/g, '');
+      const custName = dom.custName.value.trim() || 'Valued Customer';
+      const inv = AppState.currentInvoice;
+      const b = getPaymentBreakdown();
+      const itemsList = inv.items.map(it => `• ${it.name || 'Item'} (${it.metal}) - ${(it.netWt || 0).toFixed(3)}g @ ₹${inr(it.rate || 0)} (Making: ${it.makingPercent || 0}%) = ₹${inr(it.total || 0)}`).join('\n');
+      let payText = `*Payment:* ${b.mode}`;
+      if (b.split) b.parts.forEach(pt => { payText += `\n   ${pt.label}: ₹${inr(pt.amount, 2)}`; });
+      if (b.balance > 0) payText += `\n   *Balance Due:* ₹${inr(b.balance, 2)}`;
+
+      const message = `🧾 *${AppState.shopSettings.name}*
+${AppState.shopSettings.address}${AppState.shopSettings.phone ? '\nTel: ' + AppState.shopSettings.phone : ''}
+--------------------------------
+*TAX INVOICE:* ${inv.number}
+*Customer:* ${custName}
+*Date:* ${fmtDateTime(dom.invDateTime.value)}
+--------------------------------
+*Items Purchased:*
+${itemsList}
+--------------------------------
+*Subtotal:* ₹${inr(inv.payment.subtotal, 2)}
+*GST (${GST_RATE}%):* ₹${inr(inv.payment.gst, 2)}${inv.payment.discount > 0 ? '\n*Discount:* - ₹' + inr(inv.payment.discount, 2) : ''}
+*GRAND TOTAL:* ₹${inr(inv.payment.grandTotal)}
+${payText}
+--------------------------------
+Thank you for shopping with us!
+_${AppState.shopSettings.terms}_`;
+
+      const targetPhone = phoneInput.length === 10 ? '91' + phoneInput : phoneInput;
+      const waUrl = targetPhone ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(message)}` : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+      window.open(waUrl, '_blank');
+      dom.whatsappModal.classList.add('hidden');
+      showToast("WhatsApp opened with bill text!");
+    }
+
+    // ---------- PRINT ----------
+    function checkPaymentBeforeOutput() {
+      recalculateAll();
+      const b = getPaymentBreakdown();
+      if (b.excess > 0) {
+        showToast('Payment amounts are ₹' + inr(b.excess, 2) + ' more than the bill total. Please correct them.');
+        return false;
+      }
+      return true;
+    }
+
+    function snapshotInvoice() {
+      const inv = AppState.currentInvoice;
+      inv.customer.name = dom.custName.value.trim() || 'Walk-in Customer';
+      inv.customer.phone = dom.custPhone.value.trim();
+      inv.customer.address = dom.custAddress.value.trim();
+      inv.customer.pan = dom.custPan.value.trim();
+      inv.dateTime = dom.invDateTime.value;
+      const copy = JSON.parse(JSON.stringify(inv));
+      copy.payment.form = paymentForm();
+      copy.payment.breakdown = getPaymentBreakdown();
+      copy.payment.mode = dom.paymentMode.value;
+      return copy;
+    }
+
+    function storeRecord(copy) {
+      const existingIdx = AppState.records.findIndex(r => r.number === copy.number);
+      if (existingIdx >= 0) AppState.records[existingIdx] = copy;
+      else AppState.records.unshift(copy);
+      localStorage.setItem('asj_records', JSON.stringify(AppState.records));
+      updateRecordCountBadge();
+    }
+
+    function autoSaveBillRecordSilently() {
+      try { storeRecord(snapshotInvoice()); } catch (e) { console.warn('Auto-save failed', e); }
+    }
+
+    function printInvoice() {
+      if (!checkPaymentBeforeOutput()) return;
+      renderInvoicePreview();
+      autoSaveBillRecordSilently();
+
+      const fullHtml = buildStandalonePrintHtml();
+      const isApkWebView = (
+        window.location.hostname === 'localhost' ||
+        window.location.protocol === 'capacitor:' ||
+        /; wv\)/i.test(navigator.userAgent)
+      );
+
+      // Native Android PrintManager bridge (MainActivity.printHtml(html, jobName))
+      if (window.AndroidPrint && typeof window.AndroidPrint.printHtml === 'function') {
+        showToast('Opening Android Print Spooler...');
+        window.AndroidPrint.printHtml(fullHtml, 'Amit_Santosh_Jewelers_Invoice');
+        return;
+      }
+
+      if (isApkWebView) {
+        showToast('Android print service is unavailable. Close and reopen the app, then try again.');
+        console.error('AndroidPrint bridge is unavailable in this WebView.');
+        return;
+      }
+
+      showToast('Opening print dialog...');
+      window.print();
+    }
+
+    // ---------- SAVE / RECORDS ----------
+    function saveCurrentBill() {
+      const name = dom.custName.value.trim();
+      if (!name) {
+        showToast("Please enter Customer Full Name before saving!");
+        dom.custName.focus();
+        return;
+      }
+      recalculateAll();
+      try {
+        storeRecord(snapshotInvoice());
+        showToast('Bill ' + AppState.currentInvoice.number + ' saved successfully!');
+      } catch (e) {
+        console.warn("Storage save error:", e);
+        showToast("Could not save the bill on this device.");
+      }
+    }
+
+    function updateRecordCountBadge() {
+      dom.badgeRecordCount.textContent = AppState.records.length;
+    }
+
+    function renderRecordsTable() {
+      const q = (dom.recordSearch.value || '').trim().toLowerCase();
+      const records = AppState.records.filter(r => {
+        if (!q) return true;
+        return (String(r.number || '') + ' ' + String((r.customer && r.customer.name) || '') + ' ' + String((r.customer && r.customer.phone) || '')).toLowerCase().includes(q);
+      });
+      if (records.length === 0) {
+        dom.recordsTableContainer.innerHTML = '<div class="text-center py-8 text-slate-400 text-xs">' + (AppState.records.length ? 'No bills match your search.' : 'No saved bills yet. Save a bill to see it here!') + '</div>';
+        return;
+      }
+
+      dom.recordsTableContainer.innerHTML = `
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+              <th class="p-2">Bill No</th>
+              <th class="p-2">Date</th>
+              <th class="p-2">Customer</th>
+              <th class="p-2">Phone</th>
+              <th class="p-2 text-right">Amount</th>
+              <th class="p-2 text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${records.map(rec => `
+              <tr class="border-b border-slate-100 hover:bg-slate-50">
+                <td class="p-2 font-mono font-bold text-amber-800">${esc(rec.number)}</td>
+                <td class="p-2">${rec.dateTime ? esc(fmtDateTime(rec.dateTime)) : '-'}</td>
+                <td class="p-2 font-semibold text-slate-800">${esc((rec.customer && rec.customer.name) || '-')}</td>
+                <td class="p-2 text-slate-600">${esc((rec.customer && rec.customer.phone) || '-')}</td>
+                <td class="p-2 text-right font-mono font-bold">₹${inr(rec.payment.grandTotal)}</td>
+                <td class="p-2 text-center">
+                  <button class="px-2 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[10px]" onclick="loadRecordForViewing('${esc(rec.number)}')">
+                    <i class="fa-solid fa-eye"></i> View
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function loadRecordForViewing(invNo) {
+      const found = AppState.records.find(r => r.number === invNo);
+      if (!found) return;
+      AppState.currentInvoice = JSON.parse(JSON.stringify(found));
+      const p = AppState.currentInvoice.payment = Object.assign({ subtotal: 0, gst: 0, discount: 0, roundOff: 0, grandTotal: 0 }, found.payment);
+      // bills saved by older builds deducted old gold before tax - keep their totals unchanged
+      p.legacyOldDeduction = (p.form ? 0 : (found.payment.oldDeduction || 0)) || 0;
+      dom.custName.value = (found.customer && found.customer.name) || '';
+      if (dom.custName.value === 'Walk-in Customer') dom.custName.value = '';
+      dom.custPhone.value = (found.customer && found.customer.phone) || '';
+      dom.custAddress.value = (found.customer && found.customer.address) || '';
+      dom.custPan.value = (found.customer && found.customer.pan) || '';
+      dom.invDateTime.value = found.dateTime || getDefaultDateTime();
+      dom.displayInvNumber.textContent = found.number;
+      applyPaymentForm(p.form || { mode: p.mode, discount: p.discount || '', amtPaid: p.paid || '' });
+      renderItemRows();
+      recalculateAll();
+      saveActiveDraft();
+      switchTab('print');
+      showToast('Loaded ' + invNo);
+    }
+
+    function startNewBill() {
+      generateNewInvoiceNumber();
+      dom.invDateTime.value = getDefaultDateTime();
+      dom.custName.value = '';
+      dom.custPhone.value = '';
+      dom.custPan.value = '';
+      dom.custAddress.value = AppState.shopSettings.defaultCity || '';
+      AppState.currentInvoice.payment = { subtotal: 0, gst: 0, discount: 0, roundOff: 0, grandTotal: 0, legacyOldDeduction: 0 };
+      applyPaymentForm({});
+      initDefaultItem();
+      recalculateAll();
+      saveActiveDraft();
+      switchTab('billing');
+      showToast("New clean bill ready for customer details");
+    }
+
+    // ---------- TEMPLATE BUTTONS ----------
+    function setTemplateButtons() {
+      const on = "px-3 py-1 text-xs font-bold rounded-md bg-white text-slate-900 shadow-sm";
+      const off = "px-3 py-1 text-xs font-semibold text-slate-600 rounded-md";
+      dom.btnTemplateA4.className = AppState.printTemplate === 'a4' ? on : off;
+      dom.btnTemplateThermal.className = AppState.printTemplate === 'thermal' ? on : off;
+    }
+
+    // ---------- EVENT LISTENERS ----------
+    function setupEventListeners() {
+      dom.tabBtnBilling.addEventListener('click', () => switchTab('billing'));
+      dom.tabBtnPrint.addEventListener('click', () => switchTab('print'));
+      dom.tabBtnRecords.addEventListener('click', () => switchTab('records'));
+      dom.tabBtnGuide.addEventListener('click', () => switchTab('guide'));
+      dom.recordSearch.addEventListener('input', renderRecordsTable);
+      window.addEventListener('resize', fitPreview);
+
+      ['custName', 'custPhone', 'custAddress', 'custPan', 'invDateTime'].forEach(id => {
+        dom[id].addEventListener('input', saveActiveDraft);
+        dom[id].addEventListener('change', saveActiveDraft);
+      });
+
+      dom.btnAddItem.addEventListener('click', () => addItemRow());
+
+      // payment mode & amounts
+      dom.paymentMode.addEventListener('change', () => {
+        AppState.cashTouched = { og: false, upi: false };
+        showPaymentFields();
+        recalculateAll();
+        saveActiveDraft();
+      });
+      dom.amtDiscount.addEventListener('input', () => { recalculateAll(); saveActiveDraft(); });
+      dom.amtPaid.addEventListener('input', () => { updatePayStatus(); saveActiveDraft(); });
+
+      ['oldGoldWt', 'oldGoldPurity', 'oldGoldRate'].forEach(id => {
+        dom[id].addEventListener('input', () => { calcOldGoldFromHelper(); recalculateAll(); saveActiveDraft(); });
+      });
+      dom.oldGoldValue.addEventListener('input', () => { recalculateAll(); saveActiveDraft(); });
+      dom.ogCash.addEventListener('input', () => {
+        AppState.cashTouched.og = dom.ogCash.value.trim() !== '';
+        recalculateAll(); saveActiveDraft();
+      });
+      dom.upiAmt.addEventListener('input', () => { recalculateAll(); saveActiveDraft(); });
+      dom.upiCash.addEventListener('input', () => {
+        AppState.cashTouched.upi = dom.upiCash.value.trim() !== '';
+        recalculateAll(); saveActiveDraft();
+      });
+      dom.upiRef.addEventListener('input', saveActiveDraft);
+
+      dom.btnSaveBill.addEventListener('click', saveCurrentBill);
+      dom.btnGoPreview.addEventListener('click', () => switchTab('print'));
+      dom.btnNewBillTop.addEventListener('click', startNewBill);
+
+      dom.btnTemplateThermal.addEventListener('click', () => {
+        AppState.printTemplate = 'thermal'; setTemplateButtons(); renderInvoicePreview(); fitPreview();
+      });
+      dom.btnTemplateA4.addEventListener('click', () => {
+        AppState.printTemplate = 'a4'; setTemplateButtons(); renderInvoicePreview(); fitPreview(); setTimeout(fitPreview, 120);
+      });
+
+      dom.btnPrintInvoice.addEventListener('click', printInvoice);
+      dom.btnDownloadPdf.addEventListener('click', downloadInvoicePdf);
+
+      dom.btnOpenWhatsappModal.addEventListener('click', () => {
+        dom.whatsappRecipientPhone.value = dom.custPhone.value.trim();
+        dom.whatsappStatusMsg.classList.add('hidden');
+        dom.whatsappModal.classList.remove('hidden');
+      });
+      dom.btnCloseWhatsappModal.addEventListener('click', () => dom.whatsappModal.classList.add('hidden'));
+      dom.btnSendWhatsappPdf.addEventListener('click', handleSendWhatsappPdf);
+      dom.btnSendWhatsappText.addEventListener('click', handleSendWhatsappText);
+
+      dom.btnEditRates.addEventListener('click', () => {
+        dom.inputRate24k.value = AppState.rates.gold24k;
+        dom.inputRate22k.value = AppState.rates.gold22k;
+        dom.inputRate18k.value = AppState.rates.gold18k;
+        dom.inputRateSilver.value = AppState.rates.silver;
+        dom.rateModal.classList.remove('hidden');
+      });
+      dom.btnCloseRateModal.addEventListener('click', () => dom.rateModal.classList.add('hidden'));
+      dom.btnSaveRates.addEventListener('click', () => {
+        AppState.rates.gold24k = parseFloat(dom.inputRate24k.value) || AppState.rates.gold24k;
+        AppState.rates.gold22k = parseFloat(dom.inputRate22k.value) || AppState.rates.gold22k;
+        AppState.rates.gold18k = parseFloat(dom.inputRate18k.value) || AppState.rates.gold18k;
+        AppState.rates.silver = parseFloat(dom.inputRateSilver.value) || AppState.rates.silver;
+        try { localStorage.setItem('asj_rates', JSON.stringify(AppState.rates)); } catch (e) {}
+        updateRateDisplay();
+        dom.rateModal.classList.add('hidden');
+        showToast("Market rates updated!");
+      });
+
+      // Settings are persisted in localStorage so they never revert
+      dom.btnSettings.addEventListener('click', () => { syncSettingsInputs(); dom.settingsModal.classList.remove('hidden'); });
+      dom.btnCloseSettingsModal.addEventListener('click', () => dom.settingsModal.classList.add('hidden'));
+      dom.btnSaveSettings.addEventListener('click', () => {
+        const s = AppState.shopSettings;
+        s.name = dom.settingShopName.value.trim() || DEFAULT_SHOP.name;
+        s.address = dom.settingShopAddress.value.trim() || DEFAULT_SHOP.address;
+        s.defaultCity = dom.settingDefaultCity.value.trim();
+        s.phone = dom.settingShopPhone.value.trim();
+        s.gstin = dom.settingShopGstin.value.trim().toUpperCase();
+        s.upi = dom.settingShopUpi.value.trim();
+        s.bank = dom.settingShopBank.value.trim();
+        s.terms = dom.settingShopTerms.value.trim();
+        try { localStorage.setItem('asj_shop_settings', JSON.stringify(s)); } catch (e) {}
+        dom.topbarBrandName.textContent = s.name;
+        dom.topbarAddress.textContent = s.address;
+        dom.settingsModal.classList.add('hidden');
+        showToast("Shop details permanently saved!");
+      });
+
+      dom.btnExportCsv.addEventListener('click', () => {
+        if (AppState.records.length === 0) { showToast("No records to export."); return; }
+        const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        let csv = "Invoice Number,Date,Customer Name,Phone,Net Weight (g),Payment Mode,Grand Total (INR)\n";
+        AppState.records.forEach(r => {
+          let net = 0;
+          if (r.items) r.items.forEach(it => net += (it.netWt || 0));
+          csv += [q(r.number), q(r.dateTime), q(r.customer && r.customer.name), q(r.customer && r.customer.phone), q(net.toFixed(3)), q(r.payment && r.payment.mode), q(r.payment && r.payment.grandTotal)].join(',') + "\n";
+        });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Amit_Santosh_Jewellers_Bills_' + new Date().toISOString().slice(0, 10) + '.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Exported CSV successfully!");
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
