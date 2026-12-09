@@ -1194,7 +1194,8 @@
       .asj-line { color: #374151; }
       .asj-row { display: flex; justify-content: space-between; gap: 4mm; }
       .asj-row .k { color: #4b5563; }
-      .asj-row .v { font-weight: 700; color: #111827; text-align: right; }
+      .asj-row .v { font-weight: 800; font-size: 13px; color: #111827; text-align: right; font-variant-numeric: tabular-nums; }
+      .asj-num { font-weight: 800; font-size: 12.5px; color: #111827; font-variant-numeric: tabular-nums; }
       .asj-sub { color: #6b7280; font-size: 9.5px; }
       .asj-bad { color: #b91c1c; }
       .asj-items { flex: 1; margin-top: 4.5mm; display: flex; flex-direction: column; border: 0.25mm solid #d9d4c3; border-radius: 1mm; overflow: hidden;
@@ -1207,23 +1208,24 @@
           linear-gradient(to right, transparent calc(84% - 0.5px), #ece7d6 calc(84% - 0.5px), #ece7d6 calc(84% + 0.5px), transparent calc(84% + 0.5px)); }
       .asj-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
       .asj-table th { white-space: nowrap; background: #141c33; color: #f3dc9a; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2.6mm 1.8mm; text-align: right; }
-      .asj-table td { padding: 2.4mm 1.8mm; font-size: 11px; text-align: right; vertical-align: top; border-bottom: 0.2mm solid #ece7d6; font-variant-numeric: tabular-nums; }
+      .asj-table td { padding: 2.4mm 1.4mm; font-size: 11.5px; text-align: right; vertical-align: top; border-bottom: 0.2mm solid #ece7d6; font-variant-numeric: tabular-nums; }
       .asj-table th.l, .asj-table td.l { text-align: left; }
-      .asj-table th.c, .asj-table td.c { text-align: center; }
+      .asj-table th.c, .asj-table td.c { text-align: center; font-weight: 800; font-size: 12.5px; color: #111827; }
+      .asj-table td.num { font-weight: 800; font-size: 12.5px; color: #111827; }
       .asj-table td.desc b { font-size: 11.5px; color: #111827; }
-      .asj-table td.amt { font-weight: 700; color: #111827; }
+      .asj-table td.amt { font-weight: 800; font-size: 13px; color: #111827; }
       .asj-bottom { display: flex; gap: 5mm; margin-top: 4.5mm; align-items: flex-start; }
       .asj-bottom > .left { flex: 1.1; display: flex; flex-direction: column; gap: 3mm; }
       .asj-bottom > .right { flex: 1; }
       .asj-words { font-weight: 700; color: #7c4a03; font-style: italic; font-size: 11px; }
       .asj-totals { border: 0.25mm solid #d9d4c3; border-radius: 1mm; overflow: hidden; }
-      .asj-totals .r { display: flex; justify-content: space-between; padding: 1.8mm 3.4mm; border-bottom: 0.2mm solid #ece7d6; }
+      .asj-totals .r { display: flex; justify-content: space-between; align-items: center; padding: 1.9mm 3.4mm; border-bottom: 0.2mm solid #ece7d6; }
       .asj-totals .r .k { color: #4b5563; }
-      .asj-totals .r .v { font-weight: 600; font-family: "Courier New", monospace; color: #111827; }
-      .asj-totals .r.disc .k, .asj-totals .r.disc .v { color: #047857; font-weight: 700; }
+      .asj-totals .r .v { font-weight: 800; font-size: 13px; font-family: inherit; font-variant-numeric: tabular-nums; color: #111827; }
+      .asj-totals .r.disc .k, .asj-totals .r.disc .v { color: #047857; font-weight: 800; }
       .asj-totals .grand { display: flex; justify-content: space-between; align-items: center; padding: 3mm 3.4mm; background: #141c33; color: #f3dc9a; }
       .asj-totals .grand .k { font-weight: 800; letter-spacing: 0.1em; font-size: 12px; }
-      .asj-totals .grand .v { font-weight: 800; font-size: 17px; font-family: "Courier New", monospace; }
+      .asj-totals .grand .v { font-weight: 800; font-size: 18.5px; font-family: inherit; font-variant-numeric: tabular-nums; }
       .asj-foot { margin-top: 5mm; display: flex; justify-content: space-between; align-items: flex-end; min-height: 26mm; }
       .asj-sign { width: 62mm; text-align: center; font-size: 10.5px; color: #374151; }
       .asj-sign .line { border-top: 0.3mm solid #6b7280; padding-top: 1.6mm; }
@@ -1239,15 +1241,17 @@
       const b = getPaymentBreakdown();
       const money = (n, d) => '₹' + inr(n, d === undefined ? 2 : d);
 
+      const boldNums = (s) => s.replace(/(\d+(?:[.,]\d+)*)/g, '<span class="asj-num">$1</span>');
+
       // ---- item rows ----
       const rows = inv.items.map((it, idx) => `
         <tr>
           <td class="c">${idx + 1}</td>
           <td class="l desc"><b>${esc(it.name || 'Jewellery Item')}</b><div class="asj-sub">${esc(it.metal)} &nbsp;|&nbsp; HSN: ${esc(it.hsn)}</div></td>
-          <td>${(it.grossWt || 0).toFixed(3)}</td>
-          <td>${(it.netWt || 0).toFixed(3)}</td>
-          <td>${inr(it.rate || 0, 2)}</td>
-          <td>${it.makingPercent || 0}%</td>
+          <td class="num">${(it.grossWt || 0).toFixed(3)}</td>
+          <td class="num">${(it.netWt || 0).toFixed(3)}</td>
+          <td class="num">${inr(it.rate || 0, 2)}</td>
+          <td class="num">${it.makingPercent || 0}%</td>
           <td class="amt">${inr(it.total || 0, 2)}</td>
         </tr>`).join('');
 
@@ -1280,16 +1284,16 @@
       const bankHtml = (shop.bank || shop.upi) ? `
         <div class="asj-box">
           <div class="asj-lbl">Bank Details for RTGS / NEFT</div>
-          ${shop.bank ? `<div class="asj-line">${esc(shop.bank)}</div>` : ''}
-          ${shop.upi ? `<div class="asj-line"><b>UPI ID:</b> ${esc(shop.upi)}</div>` : ''}
+          ${shop.bank ? `<div class="asj-line">${boldNums(esc(shop.bank))}</div>` : ''}
+          ${shop.upi ? `<div class="asj-line"><b>UPI ID:</b> ${boldNums(esc(shop.upi))}</div>` : ''}
         </div>` : '';
 
       // ---- totals ----
       const half = p.gst / 2;
       let totals = `<div class="r"><span class="k">Subtotal</span><span class="v">${money(p.subtotal)}</span></div>`;
       if (p.legacyOldDeduction > 0) totals += `<div class="r"><span class="k">Old Metal Exchange</span><span class="v">- ${money(p.legacyOldDeduction)}</span></div>`;
-      totals += `<div class="r"><span class="k">CGST (${GST_RATE / 2}%)</span><span class="v">${money(half)}</span></div>`;
-      totals += `<div class="r"><span class="k">SGST (${GST_RATE / 2}%)</span><span class="v">${money(half)}</span></div>`;
+      totals += `<div class="r"><span class="k">CGST (<b>${GST_RATE / 2}%</b>)</span><span class="v">${money(half)}</span></div>`;
+      totals += `<div class="r"><span class="k">SGST (<b>${GST_RATE / 2}%</b>)</span><span class="v">${money(half)}</span></div>`;
       if (p.discount > 0) {
         totals += `<div class="r"><span class="k">Total incl. GST</span><span class="v">${money(p.totalBeforeDiscount)}</span></div>`;
         totals += `<div class="r disc"><span class="k">Special Discount</span><span class="v">- ${money(p.discount)}</span></div>`;
