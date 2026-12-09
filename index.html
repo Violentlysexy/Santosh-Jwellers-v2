@@ -1324,7 +1324,7 @@
         </div>
         <div class="asj-rule"></div>
 
-        <div class="asj-parties">${custHtml}${payHtml}</div>
+        <div class="asj-parties">${custHtml}</div>
 
         <div class="asj-items">
           <table class="asj-table">
@@ -1339,6 +1339,7 @@
         <div class="asj-bottom">
           <div class="left">
             <div class="asj-box"><div class="asj-lbl">Amount in Words</div><div class="asj-words">${esc(numberToWordsIndian(p.grandTotal))} Only</div></div>
+            ${payHtml}
             ${bankHtml}
           </div>
           <div class="right">
